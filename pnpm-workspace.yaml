@@ -34,11 +34,14 @@ minimumReleaseAgeExclude:
   - '@vue/*'
   - angular-eslint
   - data-urls
+  - devalue
   - esbuild
   - eslint
+  - eslint-config-prettier
   - eslint-plugin-*
   - esrap
   - jsdom
+  - jsonc-eslint-parser
   - linkify-it
   - nx
   - playwright*
