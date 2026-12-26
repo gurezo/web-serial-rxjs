@@ -42,9 +42,9 @@
     "@angular-devkit/schematics": "22.3.2",
     "@angular/build": "22.3.2",
     "@angular/cli": "22.3.2",
-    "@angular/compiler-cli": "22.3.0",
-    "@angular/language-service": "22.3.0",
-    "@angular/platform-browser-dynamic": "22.3.0",
+    "@angular/compiler-cli": "22.3.4",
+    "@angular/language-service": "22.3.4",
+    "@angular/platform-browser-dynamic": "22.3.4",
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@eslint/js": "^10.0.1",
@@ -129,13 +129,13 @@
     ]
   },
   "dependencies": {
-    "@angular/common": "22.3.0",
-    "@angular/compiler": "22.3.0",
-    "@angular/core": "22.3.0",
-    "@angular/forms": "22.3.0",
-    "@angular/platform-browser": "22.3.0",
+    "@angular/common": "22.3.4",
+    "@angular/compiler": "22.3.4",
+    "@angular/core": "22.3.4",
+    "@angular/forms": "22.3.4",
+    "@angular/platform-browser": "22.3.4",
     "@angular/platform-browser-dynamic": "22.3.0",
-    "@angular/router": "22.3.0",
+    "@angular/router": "22.3.4",
     "rxjs": "^7.8.2",
     "vue": "3.5.46"
   }
