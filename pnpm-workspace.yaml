@@ -22,7 +22,9 @@ minimumReleaseAgeExclude:
   - '@inquirer/*'
   - '@modelcontextprotocol/*'
   - '@nx/*'
+  - '@oxc-project/*'
   - '@playwright/*'
+  - '@rolldown/*'
   - '@schematics/*'
   - '@sveltejs/*'
   - '@swc/*'
@@ -31,6 +33,7 @@ minimumReleaseAgeExclude:
   - '@typescript-eslint/*'
   - '@vitejs/*'
   - '@vitest/*'
+  - '@volar/*'
   - '@vue/*'
   - angular-eslint
   - data-urls
@@ -49,6 +52,7 @@ minimumReleaseAgeExclude:
   - prettier
   - react
   - react-dom
+  - rolldown
   - scheduler
   - svelte*
   - tinyglobby
