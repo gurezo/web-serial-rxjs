@@ -1,13 +1,29 @@
 {
   "migrations": [
     {
-      "version": "22.3.0",
-      "factory": "./use-library-builder/migration",
-      "description": "Migrate library projects from 'ng-packagr' to the new '@angular/build:library' builder.",
-      "optional": true,
-      "recommended": false,
-      "package": "@angular/cli",
-      "name": "use-library-builder"
+      "version": "24.2.0-beta.0",
+      "description": "Switches the Claude Code, Codex and OpenCode setup that nx configure-ai-agents wrote to the Nx agent plugins (nx@nx-plugins, plus nx-cloud@nx-plugins in workspaces connected to Nx Cloud), and deletes the Nx skills it copied into .agents/skills and .opencode/skills.",
+      "implementation": "./dist/src/migrations/update-24-2-0/update-ai-agents-to-plugins",
+      "documentation": "./dist/src/migrations/update-24-2-0/update-ai-agents-to-plugins.md",
+      "package": "nx",
+      "name": "24-2-0-update-ai-agents-to-plugins"
+    },
+    {
+      "version": "24.2.0-beta.5",
+      "description": "Replaces the deprecated `compiler: 'tsgo'` option of `@nx/vite/plugin` with `compiler: 'tsc'` in `nx.json`, which infers the same targets.",
+      "implementation": "./dist/src/migrations/update-24-2-0/replace-tsgo-compiler",
+      "documentation": "./dist/src/migrations/update-24-2-0/replace-tsgo-compiler.md",
+      "package": "@nx/vite",
+      "name": "update-24-2-0-replace-tsgo-compiler"
+    },
+    {
+      "version": "24.2.0-beta.4",
+      "description": "Turns off the inferred Playwright browser install in `nx.json`; an AI prompt turns it back on when it can match how the workspace installs the browsers today.",
+      "implementation": "./dist/src/migrations/update-24-2-0/turn-off-browser-install",
+      "prompt": "tools/ai-migrations/@nx/playwright/24.2.1/turn-on-browser-install-when-safe.md",
+      "documentation": "./dist/src/migrations/update-24-2-0/turn-off-browser-install.md",
+      "package": "@nx/playwright",
+      "name": "update-24-2-0-turn-off-browser-install"
     }
   ]
 }
