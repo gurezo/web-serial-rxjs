@@ -36,10 +36,11 @@ export function guideApiDataBase(guideRelPath) {
 }
 
 /** Guide page paths relative to guide/{locale}/ (archive uses slash). */
-const GUIDE_PAGE_PATHS = [
+export const GUIDE_PAGE_PATHS = [
   'README.html',
   'overview.html',
   'quick-start.html',
+  'framework-session-lifecycle.html',
   'browser-support.html',
   'version-support.html',
   'bundler-compatibility.html',
@@ -58,6 +59,7 @@ const GUIDE_PAGE_PATHS = [
   'migration-v2.html',
   'migration-v3.html',
   'migration-v4.html',
+  'migration-v5.html',
   'archive/migration-phase5.html',
 ];
 
