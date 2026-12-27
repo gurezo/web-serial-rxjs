@@ -14,6 +14,7 @@ import {
   from,
   type Observable,
   ReplaySubject,
+  share,
   shareReplay,
   switchMap,
   map,
@@ -61,7 +62,7 @@ export function createSerialSessionController(
   );
   const receive$ = sessions$.pipe(
     switchMap((session) => session.receive$),
-    shareReplay({ bufferSize: 1, refCount: true }),
+    share(),
   );
   const terminalText$ = combineLatest([sessions$, terminalBufferEpoch$]).pipe(
     switchMap(([session]) => session.terminalText$),
@@ -69,7 +70,7 @@ export function createSerialSessionController(
   );
   const errors$ = sessions$.pipe(
     switchMap((session) => session.errors$),
-    shareReplay({ bufferSize: 1, refCount: true }),
+    share(),
   );
 
   const resetTerminalBuffer = (): void => {
