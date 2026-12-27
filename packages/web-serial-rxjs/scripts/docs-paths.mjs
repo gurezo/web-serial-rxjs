@@ -51,6 +51,7 @@ const GUIDE_PAGE_PATHS = [
   'request-response.html',
   'timeout-cancel-retry.html',
   'binary-receive-design.html',
+  'send-timeout-abort-design.html',
   'testing.html',
   'concepts.html',
   'troubleshooting.html',
