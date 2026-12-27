@@ -61,7 +61,7 @@
  *
  * @example
  * ```typescript
- * import { filter } from 'rxjs';
+ * import { concatMap, filter } from 'rxjs';
  * import {
  *   createSerialSession,
  *   isWebSerialSupported,
@@ -92,8 +92,11 @@
  *     }
  *   });
  *
- *   session.connect$().subscribe();
- *   session.send$('hello\r\n').subscribe();
+ *   // Start connect$ from a user gesture such as a button click.
+ *   session
+ *     .connect$()
+ *     .pipe(concatMap(() => session.send$('hello\r\n')))
+ *     .subscribe({ error: (e) => console.error(e) });
  * }
  * ```
  */

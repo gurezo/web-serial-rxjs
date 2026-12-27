@@ -26,6 +26,7 @@ import type { SerialSessionState } from './serial-session-state';
  *
  * @example
  * ```typescript
+ * import { concatMap } from 'rxjs';
  * import {
  *   createSerialSession,
  *   isWebSerialSupported,
@@ -51,8 +52,11 @@ import type { SerialSessionState } from './serial-session-state';
  * session.receive$.subscribe((chunk) => console.log('rx:', chunk));
  * session.errors$.subscribe((error) => console.error('err:', error));
  *
- * session.connect$().subscribe();
- * session.send$('hello\r\n').subscribe();
+ * // Start connect$ from a user gesture such as a button click.
+ * session
+ *   .connect$()
+ *   .pipe(concatMap(() => session.send$('hello\r\n')))
+ *   .subscribe({ error: (e) => console.error(e) });
  * ```
  *
  * @see {@link https://github.com/gurezo/web-serial-rxjs/issues/199 | Issue #199}

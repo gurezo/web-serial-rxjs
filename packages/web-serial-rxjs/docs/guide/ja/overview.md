@@ -108,10 +108,12 @@ session.state$
   .subscribe((state) => {
     console.log(state.portInfo);
   });
-session
-  .connect$()
-  .pipe(concatMap(() => session.send$('hello\r\n')))
-  .subscribe({ error: console.error });
+document.getElementById('connect')?.addEventListener('click', () => {
+  session
+    .connect$()
+    .pipe(concatMap(() => session.send$('hello\r\n')))
+    .subscribe({ error: console.error });
+});
 ```
 
 `connect$()` が完了する前に `send$()` すると `PORT_NOT_OPEN` になります。`connect$()` はクリックなどのユーザー操作から開始してください。そうでないとブラウザはポート選択ダイアログを開きません。実アプリではこの購読の `error` を扱ってください（操作の失敗は `errors$` には流れません）。手順の全体は [クイックスタート](./quick-start.md) を参照してください。
