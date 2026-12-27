@@ -38,7 +38,7 @@ canonical なドキュメント構成は [ARCHITECTURE.ja.md](https://github.com
 | --- | --- |
 | **[英語 TypeDoc API Reference](../../api/modules.html)** | 公開 API の型・引数・戻り値の網羅的な仕様 |
 | **[API の概念と設計メモ](./concepts.md)** | オプション・エラーコード・型の表形式補足、差し替え可能な `SerialSession` 契約、[対応範囲](./concepts.md#対応範囲テキスト--バイナリ--文字コード) |
-| **[バイナリ受信 API — 設計判断](./binary-receive-design.md)** | 設計検討: `receiveBytes$` は当面追加しない。go / no-go 条件 |
+| **[バイナリ受信 API — 設計判断](./binary-receive-design.md)** | v5.x は加算的 `receiveBytes$`。現行リリースでは未実装。go / no-go 条件 |
 | **[`send$()` 書き込みタイムアウトと中断 — 設計判断](./send-timeout-abort-design.md)** | timeout / abort 後の書き込み・キュー・ポート契約。実装は別 PR |
 
 ## Project

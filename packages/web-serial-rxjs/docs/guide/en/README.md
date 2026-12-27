@@ -38,7 +38,7 @@ Generated API docs and the hand-written design notes that sit beside them.
 | --- | --- |
 | **[English TypeDoc API Reference](modules.html)** | Exhaustive public API types, parameters, and return values |
 | **[API concepts and design notes](./concepts.md)** | Options, error codes, type tables, swappable `SerialSession` contract, [supported data](./concepts.md#supported-data-text--binary--charset) |
-| **[Binary receive API — design decision](./binary-receive-design.md)** | Design review: defer `receiveBytes$`; go / no-go criteria |
+| **[Binary receive API — design decision](./binary-receive-design.md)** | v5.x additive `receiveBytes$`; not implemented in the current release; go / no-go criteria |
 | **[`send$()` write timeout and abort — design decision](./send-timeout-abort-design.md)** | Write, queue, and port contract after timeout / abort; implementation is a separate PR |
 
 ## Project

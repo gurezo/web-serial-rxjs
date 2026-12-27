@@ -30,16 +30,18 @@
 
 ### 将来のバイナリ受信（設計論点のみ）
 
-将来の API（例: `receiveBytes$`）は**本リリースでは実装しません**。設計検討の推奨は、具体的な需要が複雑性に見合うまで**追加を見送る（defer）**ことです。
+将来の API（例: `receiveBytes$`）は**本リリースでは実装しません**。v5.x の設計判断は、`receive$: Observable<string>` を維持したまま、加算的な `receiveBytes$: Observable<Uint8Array>` を追加する方式です。実装は別 PR です。
 
 要約:
 
-- `receive$` の置換ではなく、テキストと並列の**加算的** `receiveBytes$: Observable<Uint8Array>` を preferred とする
-- 同一 read loop から、`TextDecoder` **より前**にワイヤバイトを fan-out する
+- `receive$` の置換ではなく、テキストと並列の**加算的** `receiveBytes$: Observable<Uint8Array>` を採る
+- 同一 read loop から、`TextDecoder` **より前**にワイヤバイトを fan-out する。`lines$` と terminal の挙動は変えない
+- `receive$` の型変更、または全機能のバイト列ベース化は保留する
+- SessionCore への全面統合は不採用とする
 - チャンク境界はプロトコルフレームではない。遅い購読者への無制限バックプレッシャーは約束しない
 - デコード済みテキストの再エンコードでは元のワイヤバイトを復元できない
 
-go / no-go 条件とスケッチの全文: [バイナリ受信 API — 設計判断](./binary-receive-design.md)（[#545](https://github.com/gurezo/web-serial-rxjs/issues/545)、親 [#555](https://github.com/gurezo/web-serial-rxjs/issues/555)）。現行の対応範囲の明文化は [#540](https://github.com/gurezo/web-serial-rxjs/issues/540) です。
+利用要件、加算方式、go / no-go 条件の全文: [バイナリ受信 API — 設計判断](./binary-receive-design.md)（[#635](https://github.com/gurezo/web-serial-rxjs/issues/635)、先行設計 [#545](https://github.com/gurezo/web-serial-rxjs/issues/545)、親 [#555](https://github.com/gurezo/web-serial-rxjs/issues/555)）。現行の対応範囲の明文化は [#540](https://github.com/gurezo/web-serial-rxjs/issues/540) です。
 
 ## 公開 export
 
