@@ -35,7 +35,7 @@ Standalone guides (HTML):
 
 ## Features
 
-- **Session-oriented reactive API**: a single `SerialSession` exposes `state$` (canonical lifecycle discriminated union), `errors$` (session-scoped errors), `receive$`, `lines$`, and `connect$`, `disconnect$`, `dispose$`, and `send$`
+- **Session-oriented reactive API**: a single `SerialSession` exposes `state$` (canonical lifecycle discriminated union), `errors$` (session-scoped errors), `receive$`, `lines$`, and `connect$`, `disconnect$`, `dispose()`, and `send$`
 - **UTF-8 text stream**: `receive$` is already decoded with a streaming `TextDecoder`, so multi-byte characters split across chunks are joined correctly
 - **Ordered send queue**: concurrent `send$` calls are serialized internally in call order, without the caller having to manage a writer
 - **Exclusive error notification**: operation failures stay on the `connect$` / `send$` / `disconnect$` subscriber. Post-connect read-pump errors, unexpected disconnect, and `LINE_BUFFER_OVERFLOW` are emitted on `errors$`
@@ -65,10 +65,10 @@ This library is framework-agnostic and can be used with:
 | `receive$` | **Decoded text chunks** — UTF-8 text as emitted by the pump (not line-aligned; multi-byte safe; **not** wire bytes). Preserves `\r` and other control characters. Use for **terminal-like mirrors** and progress output that relies on carriage-return redraws. |
 | `terminalText$` | **Terminal-ready cumulative text** — display-oriented text derived from `receive$` that folds carriage-return redraws while keeping normal newline behavior. By default strips ANSI escape sequences for plain-text UIs; use `receive$` for raw output. Use when you want to bind one string directly to a terminal-like viewport. By default retains at most 10,000 lines and 1,048,576 characters (configure via `SerialSessionOptions.terminalBuffer`). |
 | `lines$` | **Line-delimited UTF-8 text** — one string per complete line via the built-in buffer (`\n`, `\r\n`, interior `\r`). Use for **logs** and **line-by-line parsing**, not for mirroring unframed terminal streams where `\r` must stay intact. |
-| `errors$` | **Canonical error event channel** — all `SerialError` instances from connect / read / write / close (fatal and non-fatal). |
+| `errors$` | **Session-scoped error channel** — post-connect read-pump errors, unexpected disconnect, and `LINE_BUFFER_OVERFLOW`. Operation failures go only to each Observable's `error`. |
 | `connect$()` | **Open** a user-selected port and start the internal read pump. |
 | `disconnect$()` | **Close** the port and stop the pump. The session stays reusable (`idle`). |
-| `dispose$()` | **Permanently tear down** the session: close any active connection, complete all observables, and prevent reuse. |
+| `dispose()` | **Permanently tear down** the session. Starts immediately and resolves when the port is released: close any active connection, complete all observables, and prevent reuse. Deprecated `dispose$()` runs only when subscribed. |
 | `send$(string \| Uint8Array)` | **Enqueue** outgoing data; writes are **FIFO-ordered** when multiple `send$` run concurrently. |
 
 **Top-level (not a `SerialSession` member):** `isWebSerialSupported()` — synchronous `boolean` for Web Serial availability before creating a session or calling `connect$`.
@@ -85,7 +85,7 @@ Each `state$` emission has a `status` field. Prefer the **const object** (e.g. `
 | `SerialSessionStatus.Disconnecting` | `'disconnecting'` | `disconnect$` in progress. |
 | `SerialSessionStatus.Unsupported` | `'unsupported'` | Web Serial unavailable at session creation. |
 | `SerialSessionStatus.Error` | `'error'` | Fatal failure (`error` included). |
-| `SerialSessionStatus.Disposed` | `'disposed'` | Session permanently torn down via `dispose$`. |
+| `SerialSessionStatus.Disposed` | `'disposed'` | Session permanently torn down via `dispose()`. |
 
 **`receive$` / `lines$` / `terminalText$`:** pick by use case — newline logs and parsers → **`lines$`**; unframed decoder chunks and custom framing → **`receive$`**; terminal-style UI binding → **`terminalText$`**. Full decision table: [Choosing receive$ / lines$ / terminalText$](./stream-selection.md). Supported data scope: [Supported data](./concepts.md#supported-data-text--binary--charset).
 
@@ -120,7 +120,7 @@ session
   .subscribe({ error: console.error });
 ```
 
-`send$()` before `connect$()` completes fails with `PORT_NOT_OPEN`. Start `connect$()` from a user gesture (for example a button click); otherwise the browser will not show the port picker. In real apps, handle `error` on this subscription (errors are also on `errors$`). A fuller walkthrough is in [Quick Start](./quick-start.md).
+`send$()` before `connect$()` completes fails with `PORT_NOT_OPEN`. Start `connect$()` from a user gesture (for example a button click); otherwise the browser will not show the port picker. In real apps, handle `error` on this subscription (operation failures are not emitted on `errors$`). A fuller walkthrough is in [Quick Start](./quick-start.md).
 
 ## Documentation index
 

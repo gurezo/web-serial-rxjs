@@ -29,7 +29,7 @@
 
 ## 機能
 
-- **Session 指向のリアクティブ API**: 1 つの `SerialSession` が `state$`（canonical lifecycle discriminated union）/ `errors$`（セッション起因のエラー）/ `receive$` / `lines$` と `connect$` / `disconnect$` / `dispose$` / `send$` を公開
+- **Session 指向のリアクティブ API**: 1 つの `SerialSession` が `state$`（canonical lifecycle discriminated union）/ `errors$`（セッション起因のエラー）/ `receive$` / `lines$` と `connect$` / `disconnect$` / `dispose()` / `send$` を公開
 - **UTF-8 テキストストリーム**: `receive$` は内部でストリーミング `TextDecoder` を用いてデコード済み。マルチバイト文字がチャンクにまたがっても正しく結合されます
 - **順序保証された送信キュー**: 並行する `send$` 呼び出しも内部キューで FIFO 処理され、呼び出し順に書き込まれます
 - **排他的なエラー通知**: 操作の失敗は `connect$` / `send$` / `disconnect$` の subscriber だけ。接続後の read pump、予期しない切断、`LINE_BUFFER_OVERFLOW` は `errors$`
@@ -59,10 +59,10 @@
 | `receive$` | **デコード済みテキストチャンク** — UTF-8 テキストを read pump が返すとおりに受け取る（行揃えではない。マルチバイト安全。**ワイヤ上の生バイトではない**）。`\r` 等も保持。**ターミナル風の表示**や `\r` による上書き表示向け。 |
 | `terminalText$` | **ターミナル表示向けの累積テキスト** — `receive$` 由来の表示用テキスト。`\r` による上書きを折りたたみつつ通常の改行挙動は維持します。既定ではプレーンテキスト UI 向けに ANSI エスケープを除去します（生データは `receive$`）。ターミナル風ビューへ 1 つの文字列をそのままバインドしたい場合に使います。既定では完了行 10,000 行・文字数 1,048,576 文字まで保持します（`SerialSessionOptions.terminalBuffer` で変更可能）。 |
 | `lines$` | **行単位の受信** — `\n` / `\r\n` / 内部の `\r` など実装に従い 1 行ずつ emit。**ログ・1 行ごとの解析**向け。`\r` をそのまま残す必要がある未フレーミングのターミナル表示には向かない。 |
-| `errors$` | **Canonical error event channel** — 接続・読み取り・書き込み・クローズのすべての `SerialError`（fatal / non-fatal）。 |
+| `errors$` | **セッション起因のエラーチャネル** — 接続完了後の read pump エラー、予期しない切断、`LINE_BUFFER_OVERFLOW`。操作の失敗は各 Observable の `error` にだけ出る。 |
 | `connect$()` | ポート選択 → オープン → 内部 read pump 開始。 |
 | `disconnect$()` | ポートを閉じ、pump を停止。セッションは `idle` に戻り再利用可能。 |
-| `dispose$()` | セッションを**永久破棄**。接続を閉じ、すべての Observable を complete し、再利用不可にする。 |
+| `dispose()` | セッションを**永久破棄**。呼び出した時点で始まり、ポート解放で resolve する。接続を閉じ、すべての Observable を complete し、再利用不可にする。非推奨の `dispose$()` は購読したときだけ実行される。 |
 | `send$(string \| Uint8Array)` | 送信を **FIFO** で直列化（並行 `send$` も呼び出し順）。 |
 
 **トップレベル（`SerialSession` のメンバーではない）:** `isWebSerialSupported()` — セッション生成前や `connect$` の前に使う、Web Serial 利用可否の同期的な `boolean`。
@@ -79,7 +79,7 @@
 | `SerialSessionStatus.Disconnecting` | `'disconnecting'` | `disconnect$` 実行中。 |
 | `SerialSessionStatus.Unsupported` | `'unsupported'` | セッション生成時点で Web Serial が利用できない。 |
 | `SerialSessionStatus.Error` | `'error'` | 接続まわりの致命エラー。`error` 付き。 |
-| `SerialSessionStatus.Disposed` | `'disposed'` | `dispose$` により永久破棄。すべての Observable が complete。 |
+| `SerialSessionStatus.Disposed` | `'disposed'` | `dispose()` により永久破棄。すべての Observable が complete。 |
 
 **`receive$` / `lines$` / `terminalText$`:** 用途で選んでください — 改行ログ・パーサ → **`lines$`**、未フレーミングのデコードチャンクやカスタムフレーミング → **`receive$`**、ターミナル風 UI へのバインド → **`terminalText$`**。比較表は [receive$ / lines$ / terminalText$ の選び方](./stream-selection.md)。対応範囲: [対応範囲](./concepts.md#対応範囲テキスト--バイナリ--文字コード)。
 
@@ -114,7 +114,7 @@ session
   .subscribe({ error: console.error });
 ```
 
-`connect$()` が完了する前に `send$()` すると `PORT_NOT_OPEN` になります。`connect$()` はクリックなどのユーザー操作から開始してください。そうでないとブラウザはポート選択ダイアログを開きません。実アプリではこの購読の `error` を扱ってください（`errors$` にも流れます）。手順の全体は [クイックスタート](./quick-start.md) を参照してください。
+`connect$()` が完了する前に `send$()` すると `PORT_NOT_OPEN` になります。`connect$()` はクリックなどのユーザー操作から開始してください。そうでないとブラウザはポート選択ダイアログを開きません。実アプリではこの購読の `error` を扱ってください（操作の失敗は `errors$` には流れません）。手順の全体は [クイックスタート](./quick-start.md) を参照してください。
 
 ## ドキュメント索引
 
