@@ -176,11 +176,11 @@ function useSerialSession() {
 
 <a id="dispose-without-subscribe"></a>
 
-`useEffect` の cleanup で `dispose$()` を呼ぶだけでは破棄されません。
+`useEffect` の cleanup で非推奨の `dispose$()` を呼ぶだけでは破棄されません。
 
 ```typescript
 return () => {
-  // NG: Observable を返すだけで、ポートも状態も変わらない
+  // NG: 非推奨の dispose$() は Observable を返すだけで、ポートも状態も変わらない
   session.dispose$();
 };
 ```

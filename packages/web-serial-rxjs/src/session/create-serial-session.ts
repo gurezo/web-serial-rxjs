@@ -47,8 +47,8 @@ import {
  * - `dispose()` starts permanent teardown immediately and resolves when
  *   the port and read pump are released. `state$` may emit `'disposed'`
  *   first. During `connecting`, it waits for an in-flight `open()` to
- *   release the port and does not wait for `requestPort()`. `dispose$()`
- *   is a cold compatibility wrapper around that same teardown.
+ *   release the port and does not wait for `requestPort()`. Deprecated
+ *   `dispose$()` is a cold compatibility wrapper around that same teardown.
  * - `receive$` emits UTF-8 decoded text chunks pushed by the pump. It is
  *   **not** subscription-lazy - the pump is started by `connect$` and
  *   decoded text is multicast to all subscribers; late subscribers see only

@@ -33,11 +33,11 @@ Issue: [#634](https://github.com/gurezo/web-serial-rxjs/issues/634)
 
 | Stream | Temperature | Replay to a late subscriber | When the subscriber count is 0 | Reset |
 | --- | --- | --- | --- | --- |
-| `receive$` | Hot. The pump pushes with or without subscribers | None | Chunks that arrive in the gap are dropped | Completes on `dispose$` |
-| `lines$` | Hot | Emitted lines are not replayed | The incomplete tail stays in the session line buffer. That buffer does not follow the subscriber count | Disconnect and teardown drop the incomplete tail. Completes on `dispose$` |
+| `receive$` | Hot. The pump pushes with or without subscribers | None | Chunks that arrive in the gap are dropped | Completes on `dispose()` |
+| `lines$` | Hot | Emitted lines are not replayed | The incomplete tail stays in the session line buffer. That buffer does not follow the subscriber count | Disconnect and teardown drop the incomplete tail. Completes on `dispose()` |
 | `terminalText$` | Hot multicast only while at least one subscriber remains | The latest folded value, and only while another subscriber is still connected | Drops the folded state and the upstream `receive$` subscription. Chunks that arrive in the gap are not folded | When the subscriber count returns to 0. If `receive$` completes while subscribed, `terminalText$` completes too |
 
-`maxLines` / `maxChars` on `terminalText$` apply only while a subscription is active. If you keep the session and drop the last `terminalText$` subscription, the next subscription starts empty. To keep the display, hold that subscription outside the component, or keep the latest string in the app. A subscription that starts after `dispose$` with no subscriber left completes without replaying the previous text.
+`maxLines` / `maxChars` on `terminalText$` apply only while a subscription is active. If you keep the session and drop the last `terminalText$` subscription, the next subscription starts empty. To keep the display, hold that subscription outside the component, or keep the latest string in the app. A subscription that starts after `dispose()` with no subscriber left completes without replaying the previous text.
 
 ## Do not depend on chunk boundaries
 

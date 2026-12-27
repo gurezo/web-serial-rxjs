@@ -42,9 +42,9 @@ if (!isWebSerialSupported()) {
 
 ## Forgot to subscribe
 
-**Symptoms:** Nothing happens after calling `connect$()`, `send$()`, `disconnect$()`, or `dispose$()` — no dialog, no send, no teardown.
+**Symptoms:** Nothing happens after calling `connect$()`, `send$()`, `disconnect$()`, or deprecated `dispose$()` without subscribing — no dialog, no send, no teardown.
 
-**Check:** These methods return **cold** Observables. They only run when you **subscribe**.
+**Check:** `connect$()`, `send$()`, `disconnect$()`, and deprecated `dispose$()` return **cold** Observables. They only run when you **subscribe**. Preferred teardown is `dispose()`, which starts immediately.
 
 ```typescript
 // Does nothing until subscribed
@@ -56,7 +56,7 @@ session.connect$().subscribe({
 });
 ```
 
-**Fix:** Always subscribe (or use an operator that subscribes, such as converting to a Promise carefully). The same rule applies to `send$`, `disconnect$`, and `dispose$`. See [Quick Start – Running imperative methods (cold Observables)](./quick-start.md#running-imperative-methods-cold-observables).
+**Fix:** Always subscribe (or use an operator that subscribes, such as converting to a Promise carefully). The same rule applies to `send$`, `disconnect$`, and deprecated `dispose$()`. Prefer `await session.dispose()` for teardown. See [Quick Start – Running imperative methods (cold Observables)](./quick-start.md#running-imperative-methods-cold-observables).
 
 ## Line ending mismatch
 
@@ -72,11 +72,11 @@ session.connect$().subscribe({
 
 ## Port already in use (conflict)
 
-**Symptoms:** Picker shows the device but open fails, or `PORT_OPEN_FAILED` / related errors appear on `errors$`.
+**Symptoms:** Picker shows the device but open fails, or `PORT_OPEN_FAILED` / related errors appear on `connect$`'s `error`.
 
 **Check:** Another process or browser tab may hold the port. Only one opener can own a serial port at a time on most OSes.
 
-**Fix:** Close other serial tools and tabs, unplug/replug if needed, then connect again from a user gesture. Inspect `errors$` — see [Inspecting SerialError](#inspecting-serialerror).
+**Fix:** Close other serial tools and tabs, unplug/replug if needed, then connect again from a user gesture. Inspect `connect$`'s `error` — see [Inspecting SerialError](#inspecting-serialerror).
 
 ## Reconnect fails
 
@@ -85,10 +85,10 @@ session.connect$().subscribe({
 **Check:**
 
 1. After **`disconnect$`**, the same session is reusable from `'idle'` (or recovered from `'error'`). Subscribe to `disconnect$`, wait for idle on `state$`, then `connect$()` again.
-2. After **`dispose$`**, the session is permanent. Create a **new** `createSerialSession()` — do not reuse the disposed instance.
+2. After **`dispose()`**, the session is permanent. Create a **new** `createSerialSession()` — do not reuse the disposed instance.
 3. Do not call `connect$` while already `'connecting'` or `'connected'` (`PORT_ALREADY_OPEN`).
 
-**Fix:** Drive UI from `state$`. For baud-rate changes or full teardown, `dispose$` then create a new session. See [Quick Start – Disconnect / Dispose](./quick-start.md#disconnect), [Framework session lifecycle](./framework-session-lifecycle.md), and [Advanced Usage – recovery](./advanced-usage.md).
+**Fix:** Drive UI from `state$`. For baud-rate changes or full teardown, `dispose()` then create a new session. See [Quick Start – Disconnect / Dispose](./quick-start.md#disconnect), [Framework session lifecycle](./framework-session-lifecycle.md), and [Advanced Usage – recovery](./advanced-usage.md).
 
 ## Inspecting SerialError
 
@@ -142,7 +142,7 @@ flowchart TD
   nonFatal["non-fatal: stay connected"]
   thrown["factory throw"]
   reconnect["disconnect$ then connect$"]
-  disposeNew["dispose$ then new session"]
+  disposeNew["dispose() then new session"]
   appFix["fix options or UI state"]
   browser["change browser"]
   err --> check
@@ -182,7 +182,7 @@ flowchart TD
 - **Severity `non-fatal`**: the connection continues. `WRITE_FAILED` and `PORT_NOT_OPEN` go only to the operation subscriber. `LINE_BUFFER_OVERFLOW` is emitted on `errors$`.
 - **`OPERATION_CANCELLED`**: port-picker cancel. `connect$` errors and `errors$` does not emit. `state$` returns to `'idle'` and does not enter `'error'`. The port is not closed.
 - **Severity `throw (factory)`**: raised synchronously from `createSerialSession()` — not delivered on `errors$`.
-- After **`dispose$`**, never reuse the instance — always create a new session ([Framework session lifecycle](./framework-session-lifecycle.md)).
+- After **`dispose()`**, never reuse the instance — always create a new session ([Framework session lifecycle](./framework-session-lifecycle.md)).
 
 ## What to include when reporting
 

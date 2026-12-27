@@ -42,9 +42,9 @@ if (!isWebSerialSupported()) {
 
 ## subscribe 漏れ
 
-**症状:** `connect$()` / `send$()` / `disconnect$()` / `dispose$()` を呼んでもダイアログも送信も破棄も起きない。
+**症状:** `connect$()` / `send$()` / `disconnect$()` / `dispose$()`（非推奨）を購読せずに呼んでも、ダイアログも送信も破棄も起きない。
 
-**確認:** これらのメソッドは **cold** な Observable を返します。**購読（subscribe）したときだけ**実行されます。
+**確認:** `connect$()` / `send$()` / `disconnect$()` と、非推奨の `dispose$()` は **cold** な Observable を返します。**購読（subscribe）したときだけ**実行されます。正規の破棄は `dispose()` で、呼び出した時点で始まります。
 
 ```typescript
 // 購読しない限り何も起きない
@@ -56,7 +56,7 @@ session.connect$().subscribe({
 });
 ```
 
-**対処:** 必ず購読してください（Promise 化する場合も購読が発生する形にする）。`send$` / `disconnect$` / `dispose$` も同様です。[クイックスタート – 命令メソッドの実行（cold Observable）](./quick-start.md#命令メソッドの実行cold-observable) を参照。
+**対処:** 必ず購読してください（Promise 化する場合も購読が発生する形にする）。`send$` / `disconnect$` と、非推奨の `dispose$()` も同様です。破棄には `await session.dispose()` を使ってください。[クイックスタート – 命令メソッドの実行（cold Observable）](./quick-start.md#命令メソッドの実行cold-observable) を参照。
 
 ## 改行コード不一致
 
@@ -72,11 +72,11 @@ session.connect$().subscribe({
 
 ## ポート競合
 
-**症状:** 一覧には出るが open に失敗する、または `PORT_OPEN_FAILED` などが `errors$` に出る。
+**症状:** 一覧には出るが open に失敗する、または `PORT_OPEN_FAILED` などが `connect$` の `error` に出る。
 
 **確認:** 別プロセスや別タブがポートを掴んでいる可能性があります。多くの OS では同時に 1 つの opener しか所有できません。
 
-**対処:** 他のシリアルツールやタブを閉じ、必要なら抜き差ししてからユーザー操作で再接続する。`errors$` を確認 — [SerialError の確認](#serialerror-の確認)。
+**対処:** 他のシリアルツールやタブを閉じ、必要なら抜き差ししてからユーザー操作で再接続する。`connect$` の `error` を確認 — [SerialError の確認](#serialerror-の確認)。
 
 ## 再接続に失敗する
 
@@ -85,10 +85,10 @@ session.connect$().subscribe({
 **確認:**
 
 1. **`disconnect$`** 後は同一セッションを `'idle'`（または `'error'` からの回復後）から再利用できます。`disconnect$` を購読し、`state$` で idle を待ってから再度 `connect$()`。
-2. **`dispose$`** 後はセッションは永久破棄です。**新しい** `createSerialSession()` を作り、破棄済みインスタンスは使わない。
+2. **`dispose()`** 後はセッションは永久破棄です。**新しい** `createSerialSession()` を作り、破棄済みインスタンスは使わない。
 3. すでに `'connecting'` / `'connected'` のときに `connect$` を呼ぶと `PORT_ALREADY_OPEN` になります。
 
-**対処:** UI は `state$` から駆動する。baud rate 変更や完全破棄では `dispose$` のあと新規 session を作る。[クイックスタート – 切断 / 破棄](./quick-start.md#切断する)、[Framework 別 session ライフサイクル](./framework-session-lifecycle.md)、[高度な使用方法](./advanced-usage.md) を参照。
+**対処:** UI は `state$` から駆動する。baud rate 変更や完全破棄では `dispose()` のあと新規 session を作る。[クイックスタート – 切断 / 破棄](./quick-start.md#切断する)、[Framework 別 session ライフサイクル](./framework-session-lifecycle.md)、[高度な使用方法](./advanced-usage.md) を参照。
 
 ## SerialError の確認
 
@@ -142,7 +142,7 @@ flowchart TD
   nonFatal["non-fatal: stay connected"]
   thrown["factory throw"]
   reconnect["disconnect$ then connect$"]
-  disposeNew["dispose$ then new session"]
+  disposeNew["dispose() then new session"]
   appFix["fix options or UI state"]
   browser["change browser"]
   err --> check
@@ -182,7 +182,7 @@ flowchart TD
 - **Severity `non-fatal`**: 接続は続く。`WRITE_FAILED` や `PORT_NOT_OPEN` は操作の subscriber にだけ出る。`LINE_BUFFER_OVERFLOW` は `errors$` に出る。
 - **`OPERATION_CANCELLED`**: ポート選択のキャンセル。`connect$` は error 終了し、`errors$` には出ない。`state$` は `'idle'` に戻り、`'error'` には入らない。ポートは close しない。
 - **Severity `throw（factory）`**: `createSerialSession()` から同期的に投げられる — `errors$` には流れない。
-- **`dispose$` 後**はインスタンスを再利用しない — 必ず新規 session を作る（[Framework 別 session ライフサイクル](./framework-session-lifecycle.md)）。
+- **`dispose()` 後**はインスタンスを再利用しない — 必ず新規 session を作る（[Framework 別 session ライフサイクル](./framework-session-lifecycle.md)）。
 
 ## 報告時に必要な情報
 

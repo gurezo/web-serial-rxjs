@@ -40,6 +40,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Check Guide dispose$ deprecation markers
+        run: pnpm run docs:check-deprecated-dispose
+
       - name: Run lint
         run: pnpm exec nx run-many --target=lint --all
 

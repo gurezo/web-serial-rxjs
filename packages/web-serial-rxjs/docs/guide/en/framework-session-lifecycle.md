@@ -176,11 +176,11 @@ function useSerialSession() {
 
 <a id="dispose-without-subscribe"></a>
 
-Calling `dispose$()` in a `useEffect` cleanup does not tear the session down.
+Calling deprecated `dispose$()` in a `useEffect` cleanup does not tear the session down.
 
 ```typescript
 return () => {
-  // NG: returns an Observable and changes neither the port nor the state
+  // NG: deprecated dispose$() returns an Observable and changes neither the port nor the state
   session.dispose$();
 };
 ```

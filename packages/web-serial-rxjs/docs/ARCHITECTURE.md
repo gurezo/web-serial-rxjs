@@ -122,7 +122,7 @@ Guide source files live under `guide/{en,ja}/`. Legacy flat Guide paths were rem
 | `docs/.gitignore` | Yes (ignores all generated content) |
 | `dist/portal/web-serial-rxjs/**` | No (portal fragment; covered by root `dist/` gitignore) |
 
-- Local generation: `pnpm run docs` (Guide HTML, TypeDoc API Reference, site index, examples index, internal link check, and portal fragment packaging).
+- Local generation: `pnpm run docs` (Guide HTML, TypeDoc API Reference, site index, examples index, `dispose$` deprecation-marker check, internal link check, and portal fragment packaging).
 - Publishing: `.github/workflows/portal-static-artifact.yml` uploads the portal fragment; `gurezo/portal` deploys to Firebase Hosting at `https://gurezo.net/web-serial-rxjs/`.
 - **Do not edit** files under root `docs/` except `docs/.gitignore`.
 

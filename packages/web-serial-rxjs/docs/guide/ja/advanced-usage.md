@@ -1,6 +1,6 @@
 # 高度な使用方法
 
-`SerialSession` は意図的に小さな公開面に絞られています。応用パターンの大半は、`receive$` と `send$` の上に普通の RxJS オペレータを組み合わせることで表現できます。API の全体像は先に[SerialSession の概要](./overview.md#serialsessionの全体像)と[クイックスタート](./quick-start.md)を読み、本ページは概要で省いた**行フレーミング・派生ストリーム・リカバリ**のレシピに絞ります。通信目的からの索引は [通信パターン別 Recipes](./recipes.md) を参照してください。`receive$` / `lines$` / `terminalText$` の選び方は [receive$ / lines$ / terminalText$ の選び方](./stream-selection.md) を参照してください。**コマンド送信後の応答待ち**（`lines$` / `receive$`、待ち→送信、`concatMap` 直列化）は専用の [Request / Response レシピ](./request-response.md) を参照してください。ライフサイクルとエラーは `state$` の `state.status` narrowing と `errors$` の `error.is()` を優先してください — [v3 への移行](./migration-v3.md) を参照。DI やテスト用 Fake で具象実装を差し替える場合は、[差し替え可能な公開契約](./concepts.md#差し替え可能な公開契約decision-536)と [Fake SerialSession による実機なしテスト](./testing.md) を参照してください。
+`SerialSession` は意図的に小さな公開面に絞られています。応用パターンの大半は、`receive$` と `send$` の上に普通の RxJS オペレータを組み合わせることで表現できます。API の全体像は先に[SerialSession の概要](./overview.md#serialsessionの全体像)と[クイックスタート](./quick-start.md)を読み、本ページは概要で省いた**行フレーミング・派生ストリーム・リカバリ**のレシピに絞ります。通信目的からの索引は [通信パターン別 Recipes](./recipes.md) を参照してください。`receive$` / `lines$` / `terminalText$` の選び方は [receive$ / lines$ / terminalText$ の選び方](./stream-selection.md) を参照してください。**コマンド送信後の応答待ち**（`lines$` / `receive$`、待ち→送信、`concatMap` 直列化）は専用の [Request / Response レシピ](./request-response.md) を参照してください。ライフサイクルは `state$` の `state.status` narrowing を優先してください。操作の失敗はその Observable の `error`、セッション起因の失敗は `errors$` の `error.is()` で扱います — [v5 への移行](./migration-v5.md) を参照。DI やテスト用 Fake で具象実装を差し替える場合は、[差し替え可能な公開契約](./concepts.md#差し替え可能な公開契約decision-536)と [Fake SerialSession による実機なしテスト](./testing.md) を参照してください。
 
 本ページは [Issue #228](https://github.com/gurezo/web-serial-rxjs/issues/228) で列挙したパターンに対応します。**`lines$`** は `SerialSession` の組み込みとして用意されています。接続 UI には **`state$`** narrowing を優先してください。**`sendLine`・`readUntil`・`waitForState`** などは、引き続きコア API の上に組み立てるパターンです（専用の追加 export はありません）。USB OTG シリアルコンソールの実例として [CHIRIMEN PiZeroWebSerialConsole](https://github.com/chirimen-oh/PiZeroWebSerialConsole) があります。同アプリの読み書きループを `SerialSession` で書き直すときも、ここでのレシピがそのまま使えます。
 
@@ -208,7 +208,7 @@ session.state$.subscribe((state) => {
 
 ## 一元化されたエラーハンドリング
 
-`errors$` が主エラーチャネルです。`connect$().subscribe({ error })` で受け取るのは `errors$` に流れるものと同一の `SerialError` インスタンスです。
+`errors$` はセッション起因のエラーチャネルです。`connect$` / `send$` / `disconnect$` の失敗はその購読の `error` にだけ出ます。fatal のとき `state.error` はその `SerialError` と同一インスタンスです。
 
 ```typescript
 import { SerialErrorCode } from '@gurezo/web-serial-rxjs';
@@ -224,7 +224,7 @@ session.errors$.subscribe((error) => {
 
 ## 致命的エラー時の再接続
 
-致命的エラーは `state$` を `{ status: 'error', error }` に遷移させるので、再接続ポリシーは素直に書けます。**回数制限**を付け、`dispose$` 後は再接続しない方針を優先してください — [タイムアウト・キャンセル・再試行](./timeout-cancel-retry.md) を参照。`SerialErrorCode` ごとの判断は [エラー Recovery Matrix](./troubleshooting.md#エラー-recovery-matrix) を使ってください。以下は最小スケッチです。`retry({ count })`、`OPERATION_CANCELLED` の除外、`status === 'disposed'` での停止を加えてください。
+致命的エラーは `state$` を `{ status: 'error', error }` に遷移させるので、再接続ポリシーは素直に書けます。**回数制限**を付け、`dispose()` 後は再接続しない方針を優先してください — [タイムアウト・キャンセル・再試行](./timeout-cancel-retry.md) を参照。`SerialErrorCode` ごとの判断は [エラー Recovery Matrix](./troubleshooting.md#エラー-recovery-matrix) を使ってください。以下は最小スケッチです。`retry({ count })`、`OPERATION_CANCELLED` の除外、`status === 'disposed'` での停止を加えてください。
 
 ```typescript
 import { filter, concatMap } from 'rxjs';
@@ -243,6 +243,6 @@ session.state$
 
 ## フレームワーク統合
 
-各 example は典型的な統合例を示しています。**`disconnect$()` と `dispose$()` をいつ呼ぶか**、**subscription をどこで解除するか**（Angular / React / Vue / Svelte / Vanilla TS）は [Framework 別 session ライフサイクル](./framework-session-lifecycle.md) を参照してください。
+各 example は典型的な統合例を示しています。**`disconnect$()` と `dispose()` をいつ呼ぶか**、**subscription をどこで解除するか**（Angular / React / Vue / Svelte / Vanilla TS）は [Framework 別 session ライフサイクル](./framework-session-lifecycle.md) を参照してください。
 
 Live apps: [Examples](../../examples/)。

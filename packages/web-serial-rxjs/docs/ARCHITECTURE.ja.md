@@ -122,7 +122,7 @@ Guide の source は `guide/{en,ja}/` に配置済み。legacy flat パスは #4
 | `docs/.gitignore` | する（生成物を除外） |
 | `dist/portal/web-serial-rxjs/**` | しない（portal fragment。ルート `dist/` gitignore で除外） |
 
-- ローカル生成: `pnpm run docs`（Guide HTML、TypeDoc API Reference、サイト index、examples index、内部リンク検証、portal fragment パッケージ）
+- ローカル生成: `pnpm run docs`（Guide HTML、TypeDoc API Reference、サイト index、examples index、`dispose$` の非推奨表記チェック、内部リンク検証、portal fragment パッケージ）
 - 公開: `.github/workflows/portal-static-artifact.yml` が portal fragment を upload し、`gurezo/portal` が Firebase Hosting の `https://gurezo.net/web-serial-rxjs/` へ deploy する
 - ルート `docs/` 配下は**編集しない**（`docs/.gitignore` を除く）
 

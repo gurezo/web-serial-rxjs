@@ -17,13 +17,13 @@ Parent: [#555](https://github.com/gurezo/web-serial-rxjs/issues/555) · Issue: [
 
 | パターン | 主な API | 詳細 |
 | --- | --- | --- |
-| [基本のテキスト送受信](#基本のテキスト送受信) | `connect$`, `lines$`, `send$`, `disconnect$` / `dispose$` | [クイックスタート](./quick-start.md) · [Framework 別 session ライフサイクル](./framework-session-lifecycle.md) |
+| [基本のテキスト送受信](#基本のテキスト送受信) | `connect$`, `lines$`, `send$`, `disconnect$` / `dispose()` | [クイックスタート](./quick-start.md) · [Framework 別 session ライフサイクル](./framework-session-lifecycle.md) |
 | [行指向プロトコル](#行指向プロトコル) | `lines$`、必要に応じて `receive$` | [高度な使用方法 – 行フレーミング](./advanced-usage.md#行単位のフレーミング（組み込み-と--上のカスタム分割）) · [ストリームの選び方](./stream-selection.md) |
 | [ターミナル / CR 処理](#ターミナル--cr-処理) | `terminalText$`, `receive$` | [ストリームの選び方](./stream-selection.md) · [高度な使用方法](./advanced-usage.md) |
 | [Command / Response](#command--response) | `lines$` / `receive$`, `send$` | [Request / Response](./request-response.md) |
 | [タイムアウト](#タイムアウト) | `connect$` / 待機への RxJS `timeout` | [タイムアウト・キャンセル・再試行 – 接続](./timeout-cancel-retry.md#接続のタイムアウト) |
 | [キャンセル](#キャンセル) | `takeUntil`、購読解除、破棄時 teardown | [タイムアウト・キャンセル・再試行 – キャンセル](./timeout-cancel-retry.md#によるキャンセル) |
-| [再接続ポリシー](#再接続ポリシー) | `state$`, `connect$`、`dispose$` 後は新セッション | [disposed では再接続しない](./timeout-cancel-retry.md#では再接続しない) · [致命的エラー時の再接続](./advanced-usage.md#致命的エラー時の再接続) |
+| [再接続ポリシー](#再接続ポリシー) | `state$`, `connect$`、`dispose()` 後は新セッション | [disposed では再接続しない](./timeout-cancel-retry.md#では再接続しない) · [致命的エラー時の再接続](./advanced-usage.md#致命的エラー時の再接続) |
 | [Fake SerialSession テスト](#fake-serialsession-テスト) | `SerialSession` 契約を満たす Fake | [実機なしテスト](./testing.md) |
 | [バイナリ送信（`Uint8Array`）](#バイナリ送信uint8array) | `send$(Uint8Array)` | [対応範囲](./concepts.md#対応範囲（テキスト-バイナリ--文字コード）) |
 
@@ -33,7 +33,7 @@ Parent: [#555](https://github.com/gurezo/web-serial-rxjs/issues/555) · Issue: [
 
 | | |
 | --- | --- |
-| **対象 API** | `createSerialSession`, `connect$`, `lines$`, `send$`, `disconnect$` / `dispose$`, `state$`, `errors$` |
+| **対象 API** | `createSerialSession`, `connect$`, `lines$`, `send$`, `disconnect$` / `dispose()`, `state$`, `errors$` |
 | **適している用途** | 初回接続、ログ風の行受信、単純な文字列送信 |
 | **適していない用途** | カスタムフレーミング、コマンド／応答の対応付け、バイナリ線上プロトコル |
 | **詳細** | [クイックスタート](./quick-start.md) · ストリーム選択は [選び方](./stream-selection.md) |
@@ -87,7 +87,7 @@ Parent: [#555](https://github.com/gurezo/web-serial-rxjs/issues/555) · Issue: [
 
 | | |
 | --- | --- |
-| **対象 API** | `state$`, `connect$`, `errors$`；`dispose$` 後は**新しい** `SerialSession` |
+| **対象 API** | `state$`, `connect$`, `errors$`；`dispose()` 後は**新しい** `SerialSession` |
 | **適している用途** | アプリ側の回数制限付き再試行／復旧可能な失敗後の手動再接続 |
 | **適していない用途** | コア自動再接続；disposed セッションへの再接続；無限再試行 |
 | **詳細** | [`disposed` では再接続しない](./timeout-cancel-retry.md#では再接続しない) · [致命的エラー時の再接続](./advanced-usage.md#致命的エラー時の再接続) · [再試行してよい処理](./timeout-cancel-retry.md#してよい処理-避けるべき処理) |
