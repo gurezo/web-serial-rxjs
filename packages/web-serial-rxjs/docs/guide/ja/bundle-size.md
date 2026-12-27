@@ -60,19 +60,19 @@ node tools/bundle-size/measure.mjs
 
 | 項目 | 値 |
 | --- | --- |
-| Package | `@gurezo/web-serial-rxjs@4.0.3` |
-| 測定時刻 (UTC) | `2026-08-08T06:06:08.377Z` |
-| Node | `v24.16.0` |
-| esbuild | `0.28.1` |
+| Package | `@gurezo/web-serial-rxjs@5.0.2` |
+| 測定時刻 (UTC) | `2026-12-27T08:57:43.654Z` |
+| Node | `v24.22.1` |
+| esbuild | `0.28.2` |
 | `package.json` の `sideEffects` | `false` |
 
 ### npm pack（公開パッケージ全体）
 
 | 指標 | Bytes |
 | --- | --- |
-| Tarball | 212,301 |
-| Unpacked | 442,307 |
-| Files | 65 |
+| Tarball | 223,788 |
+| Unpacked | 481,115 |
+| Files | 67 |
 
 型・README・LICENSE・icon・`dist/` を含みます。runtime のみのサイズの代替ではありません。
 
@@ -80,8 +80,8 @@ node tools/bundle-size/measure.mjs
 
 | 形態 | raw | gzip | brotli |
 | --- | ---: | ---: | ---: |
-| 公開どおり（unminified） | 45,138 | 10,200 | 8,862 |
-| Minified（esbuild、測定用） | 16,497 | 5,527 | 5,005 |
+| 公開どおり（unminified） | 51,329 | 11,309 | 9,881 |
+| Minified（esbuild、測定用） | 18,817 | 6,405 | 5,800 |
 
 npm 成果物自体は **minify されていません**。minified 行は転送サイズ比較用です。
 
@@ -89,10 +89,10 @@ npm 成果物自体は **minify されていません**。minified 行は転送�
 
 | Fixture | 形態 | raw | gzip | brotli |
 | --- | --- | ---: | ---: | ---: |
-| `isWebSerialSupported` のみ | raw | 13,416 | 3,836 | 3,180 |
-| `isWebSerialSupported` のみ | minified | 3,501 | 1,244 | 1,090 |
-| `createSerialSession` + `isWebSerialSupported` | raw | 43,688 | 9,876 | 8,579 |
-| `createSerialSession` + `isWebSerialSupported` | minified | 16,206 | 5,448 | 4,942 |
+| `isWebSerialSupported` のみ | raw | 11,119 | 3,293 | 2,757 |
+| `isWebSerialSupported` のみ | minified | 3,112 | 1,135 | 989 |
+| `createSerialSession` + `isWebSerialSupported` | raw | 49,933 | 10,992 | 9,610 |
+| `createSerialSession` + `isWebSerialSupported` | minified | 18,542 | 6,330 | 5,745 |
 
 ### Tree-shaking と `sideEffects`
 

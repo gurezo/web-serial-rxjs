@@ -60,19 +60,19 @@ Recorded from `node tools/bundle-size/measure.mjs` after build.
 
 | Field | Value |
 | --- | --- |
-| Package | `@gurezo/web-serial-rxjs@4.0.3` |
-| Measured at (UTC) | `2026-08-08T06:06:08.377Z` |
-| Node | `v24.16.0` |
-| esbuild | `0.28.1` |
+| Package | `@gurezo/web-serial-rxjs@5.0.2` |
+| Measured at (UTC) | `2026-12-27T08:57:43.654Z` |
+| Node | `v24.22.1` |
+| esbuild | `0.28.2` |
 | `package.json` `sideEffects` | `false` |
 
 ### npm pack (full published package)
 
 | Metric | Bytes |
 | --- | --- |
-| Tarball | 212,301 |
-| Unpacked | 442,307 |
-| Files | 65 |
+| Tarball | 223,788 |
+| Unpacked | 481,115 |
+| Files | 67 |
 
 Includes types, READMEs, LICENSE, icon, and `dist/` — **not** a substitute for runtime-only size.
 
@@ -80,8 +80,8 @@ Includes types, READMEs, LICENSE, icon, and `dist/` — **not** a substitute for
 
 | Form | raw | gzip | brotli |
 | --- | ---: | ---: | ---: |
-| As published (unminified) | 45,138 | 10,200 | 8,862 |
-| Minified (esbuild, measurement only) | 16,497 | 5,527 | 5,005 |
+| As published (unminified) | 51,329 | 11,309 | 9,881 |
+| Minified (esbuild, measurement only) | 18,817 | 6,405 | 5,800 |
 
 The npm artifact itself is **not** minified; the minified row is for adopters comparing compressed transfer sizes.
 
@@ -89,10 +89,10 @@ The npm artifact itself is **not** minified; the minified row is for adopters co
 
 | Fixture | Form | raw | gzip | brotli |
 | --- | --- | ---: | ---: | ---: |
-| `isWebSerialSupported` only | raw | 13,416 | 3,836 | 3,180 |
-| `isWebSerialSupported` only | minified | 3,501 | 1,244 | 1,090 |
-| `createSerialSession` + `isWebSerialSupported` | raw | 43,688 | 9,876 | 8,579 |
-| `createSerialSession` + `isWebSerialSupported` | minified | 16,206 | 5,448 | 4,942 |
+| `isWebSerialSupported` only | raw | 11,119 | 3,293 | 2,757 |
+| `isWebSerialSupported` only | minified | 3,112 | 1,135 | 989 |
+| `createSerialSession` + `isWebSerialSupported` | raw | 49,933 | 10,992 | 9,610 |
+| `createSerialSession` + `isWebSerialSupported` | minified | 18,542 | 6,330 | 5,745 |
 
 ### Tree-shaking and `sideEffects`
 
