@@ -11,7 +11,7 @@ Parent: [#555](https://github.com/gurezo/web-serial-rxjs/issues/555) · Issue: [
 | 軸 | **通信パターン**（デバイスブランドではない） |
 | デバイス名 | 製品名を互換性の保証として扱わない |
 | 新規の長文ページ | 既存 Guide / Recipe への **リンク**を優先 |
-| バイナリ受信 | **未対応** — [#545](https://github.com/gurezo/web-serial-rxjs/issues/545) と [対応範囲](./concepts.md#対応範囲（テキスト-バイナリ--文字コード）) を参照 |
+| バイナリ受信 | **未対応** — [#635](https://github.com/gurezo/web-serial-rxjs/issues/635) と [対応範囲](./concepts.md#対応範囲（テキスト-バイナリ--文字コード）) を参照 |
 
 ## カタログ
 
@@ -108,7 +108,7 @@ Parent: [#555](https://github.com/gurezo/web-serial-rxjs/issues/555) · Issue: [
 | **対象 API** | `send$(Uint8Array)` — 購読時のバイト列を変換せず書き込む |
 | **適している用途** | 対向が既に理解している不透明なバイナリペイロードの送信 |
 | **適していない用途** | バイナリ**受信**（`receiveBytes$` / `Uint8Array` 受信ストリームなし）；Modbus RTU / COBS / SLIP をライブラリ機能として期待すること |
-| **詳細** | [対応範囲](./concepts.md#対応範囲（テキスト-バイナリ--文字コード）) · 設計検討 [#545](https://github.com/gurezo/web-serial-rxjs/issues/545) |
+| **詳細** | [対応範囲](./concepts.md#対応範囲（テキスト-バイナリ--文字コード）) · 設計判断 [#635](https://github.com/gurezo/web-serial-rxjs/issues/635) |
 
 短い例（送信のみ。受信は引き続き UTF-8 テキスト）:
 

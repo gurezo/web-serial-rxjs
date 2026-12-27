@@ -30,16 +30,18 @@ In docs and JSDoc, **raw** means **unframed decoded text chunks** (not line-spli
 
 ### Future binary receive (design notes only)
 
-A possible future API (for example `receiveBytes$`) is **not** implemented in this release. The design review recommends **deferring** addition until concrete demand justifies the complexity.
+A possible future API (for example `receiveBytes$`) is **not** implemented in this release. The v5.x design decision is to keep `receive$: Observable<string>` and add `receiveBytes$: Observable<Uint8Array>` as an additive stream. Implementation is a separate PR.
 
 Summary:
 
-- Prefer an **additive** `receiveBytes$: Observable<Uint8Array>` (parallel to text streams), not a replacement for `receive$`
-- Fan out wire bytes from the same read loop **before** `TextDecoder`
+- Adopt an **additive** `receiveBytes$: Observable<Uint8Array>` (parallel to text streams), not a replacement for `receive$`
+- Fan out wire bytes from the same read loop **before** `TextDecoder`. Leave `lines$` and terminal behavior unchanged
+- Hold a `receive$` type change, or rebuilding every feature on bytes
+- Reject full integration into a SessionCore class
 - Chunk boundaries are not protocol frames; no unbounded backpressure promise for slow subscribers
 - Re-encoding decoded text does **not** restore original wire bytes
 
-Full go / no-go criteria and sketch: [Binary receive API — design decision](./binary-receive-design.md) ([#545](https://github.com/gurezo/web-serial-rxjs/issues/545), parent [#555](https://github.com/gurezo/web-serial-rxjs/issues/555)). Current limits were documented in [#540](https://github.com/gurezo/web-serial-rxjs/issues/540).
+Full usage requirements, additive design, and go / no-go criteria: [Binary receive API — design decision](./binary-receive-design.md) ([#635](https://github.com/gurezo/web-serial-rxjs/issues/635), prior design [#545](https://github.com/gurezo/web-serial-rxjs/issues/545), parent [#555](https://github.com/gurezo/web-serial-rxjs/issues/555)). Current limits were documented in [#540](https://github.com/gurezo/web-serial-rxjs/issues/540).
 
 ## Public exports
 

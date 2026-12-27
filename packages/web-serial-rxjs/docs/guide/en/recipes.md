@@ -11,7 +11,7 @@ Parent: [#555](https://github.com/gurezo/web-serial-rxjs/issues/555) · Issue: [
 | Axis | **Communication patterns**, not device brands |
 | Device names | Do **not** treat product names as a compatibility guarantee |
 | New long pages | Prefer **links** to existing Guide / Recipe pages |
-| Binary receive | **Not supported** — see [#545](https://github.com/gurezo/web-serial-rxjs/issues/545) and [Supported data](./concepts.md#supported-data-text-binary--charset) |
+| Binary receive | **Not supported** — see [#635](https://github.com/gurezo/web-serial-rxjs/issues/635) and [Supported data](./concepts.md#supported-data-text-binary--charset) |
 
 ## Catalog
 
@@ -108,7 +108,7 @@ Parent: [#555](https://github.com/gurezo/web-serial-rxjs/issues/555) · Issue: [
 | **APIs** | `send$(Uint8Array)` — bytes copied at subscribe and written unchanged |
 | **Good for** | Sending opaque binary payloads the peer already understands |
 | **Not for** | Binary **receive** (no `receiveBytes$` / `Uint8Array` receive stream); Modbus RTU / COBS / SLIP as a library feature |
-| **Details** | [Supported data](./concepts.md#supported-data-text-binary--charset) · design notes [#545](https://github.com/gurezo/web-serial-rxjs/issues/545) |
+| **Details** | [Supported data](./concepts.md#supported-data-text-binary--charset) · design decision [#635](https://github.com/gurezo/web-serial-rxjs/issues/635) |
 
 Short example (send only; receive remains UTF-8 text):
 
