@@ -104,9 +104,11 @@ destroy$.complete();
 
 キャンセルはパイプラインを **完了**（または unsubscribe）させ、無限の `retry` に流し込まないでください。
 
-`send$` を待機中に `takeUntil` / `timeout` / unsubscribe すると、その送信はポートへ書かれません。すでに `writer.write()` が始まっている送信は、subscriber への通知だけが止まり、書き込み自体は中断されません。
+`send$` を待機中に `takeUntil` / `timeout` / unsubscribe すると、その送信はポートへ書かれません。すでに `writer.write()` が始まっている送信は、subscriber への通知だけが止まり、書き込み自体は中断されません。RxJS の `timeout` は購読解除であり、止まった `writer.write()` を abort しません。
 
 `disconnect$`、`dispose$`、および `'connected'` へ進む `connect$` も、まだ `writer.write()` が始まっていない `send$` を破棄します。その subscriber は `PORT_NOT_OPEN` で失敗し、`errors$` には出ません。実行中の write は中断されず、次の `send$` はその完了を待ちます。
+
+将来の `send$(data, { signal, timeoutMs })` は、購読解除とは別に書き込みを中断する契約です。現行リリースにはまだありません。詳細は [`send$()` 書き込みタイムアウトと中断 — 設計判断](./send-timeout-abort-design.md) を参照してください。
 
 ## Component / Hook 破棄時のキャンセル
 
@@ -284,3 +286,4 @@ pnpm --filter @gurezo/web-serial-rxjs exec vitest run tests/session/timeout-canc
 - [高度な使用方法](./advanced-usage.md) — リカバリ／再接続（本ページの **制限付き**再試行を優先）
 - [実機なしテスト](./testing.md) — Fake `SerialSession`
 - [トラブルシューティング](./troubleshooting.md) — ポート選択キャンセル、よくある失敗、[エラー Recovery Matrix](./troubleshooting.md#エラー-recovery-matrix)
+- [`send$()` 書き込みタイムアウトと中断 — 設計判断](./send-timeout-abort-design.md) — 将来の `signal` / `timeoutMs` 契約。実装は別 PR
