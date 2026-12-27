@@ -289,13 +289,13 @@ export function createSessionLifecycle(
     } catch (error) {
       if (!attempt.isCurrent()) {
         if (attempt.opened && attempt.selectedPort) {
-          await closePortSafely(attempt.selectedPort);
+          await releaseOpenedPort(null, attempt.selectedPort);
         }
         return null;
       }
 
       if (attempt.selectedPort) {
-        await closePortSafely(attempt.selectedPort);
+        await releaseOpenedPort(null, attempt.selectedPort);
       }
       if (!attempt.isCurrent()) {
         return null;
@@ -313,7 +313,7 @@ export function createSessionLifecycle(
 
     if (!attempt.isCurrent()) {
       if (attempt.opened && attempt.selectedPort) {
-        await closePortSafely(attempt.selectedPort);
+        await releaseOpenedPort(null, attempt.selectedPort);
       }
       return null;
     }
