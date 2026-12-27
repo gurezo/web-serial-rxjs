@@ -1240,6 +1240,79 @@ describe('createSerialSession', () => {
       });
     });
 
+    it('rejects with PORT_NOT_OPEN when a send$ created before connect is subscribed while idle', async () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Testing: Mock navigator
+      (globalThis as any).navigator = { serial: {} };
+
+      const session = createSerialSession();
+      const pending = session.send$('ping\r\n');
+
+      await expect(firstValueFrom(pending)).rejects.toMatchObject({
+        name: 'SerialError',
+        code: SerialErrorCode.PORT_NOT_OPEN,
+      });
+    });
+
+    it('writes a send$ created before subscribe when the session stays connected', async () => {
+      const { stream } = makeStream();
+      const { stream: writable, writes } = makeRecordingWritable();
+      const port = makeMockPort(stream, undefined, writable);
+      installNavigator(port);
+
+      const session = createSerialSession();
+      await firstValueFrom(session.connect$());
+
+      const pending = session.send$('ping\r\n');
+      await firstValueFrom(pending);
+
+      expect(writes).toHaveLength(1);
+      const [write] = writes;
+      expect(write).toBeDefined();
+      if (write) {
+        expect(new TextDecoder().decode(write)).toBe('ping\r\n');
+      }
+    });
+
+    it('rejects a send$ created before dispose with SESSION_DISPOSED when subscribed after dispose', async () => {
+      const { stream } = makeStream();
+      const { stream: writable } = makeRecordingWritable();
+      const port = makeMockPort(stream, undefined, writable);
+      installNavigator(port);
+
+      const session = createSerialSession();
+      await firstValueFrom(session.connect$());
+
+      const pending = session.send$('x');
+      await session.dispose();
+
+      await expect(firstValueFrom(pending)).rejects.toMatchObject({
+        name: 'SerialError',
+        code: SerialErrorCode.SESSION_DISPOSED,
+      });
+    });
+
+    it('rejects an idle send$ created before dispose with SESSION_DISPOSED when subscribed after dispose', async () => {
+      const session = createSerialSession();
+      const pending = session.send$('x');
+
+      await session.dispose();
+
+      await expect(firstValueFrom(pending)).rejects.toMatchObject({
+        name: 'SerialError',
+        code: SerialErrorCode.SESSION_DISPOSED,
+      });
+    });
+
+    it('rejects send$ called after dispose with SESSION_DISPOSED', async () => {
+      const session = createSerialSession();
+      await session.dispose();
+
+      await expect(firstValueFrom(session.send$('y'))).rejects.toMatchObject({
+        name: 'SerialError',
+        code: SerialErrorCode.SESSION_DISPOSED,
+      });
+    });
+
     it('encodes string payloads as UTF-8 and writes them through the port writer', async () => {
       const { stream } = makeStream();
       const { stream: writable, writes } = makeRecordingWritable();
