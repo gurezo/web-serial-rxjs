@@ -7,8 +7,17 @@
  *
  * @example
  * ```typescript
+ * import { firstValueFrom } from 'rxjs';
+ * import {
+ *   createSerialSession,
+ *   SerialError,
+ *   SerialErrorCode,
+ * } from '@gurezo/web-serial-rxjs';
+ *
+ * const session = createSerialSession({ baudRate: 115200 });
+ *
  * try {
- *   await client.connect().toPromise();
+ *   await firstValueFrom(session.connect$());
  * } catch (error) {
  *   if (error instanceof SerialError) {
  *     switch (error.code) {
