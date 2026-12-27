@@ -114,10 +114,12 @@ session.state$
   .subscribe((state) => {
     console.log(state.portInfo);
   });
-session
-  .connect$()
-  .pipe(concatMap(() => session.send$('hello\r\n')))
-  .subscribe({ error: console.error });
+document.getElementById('connect')?.addEventListener('click', () => {
+  session
+    .connect$()
+    .pipe(concatMap(() => session.send$('hello\r\n')))
+    .subscribe({ error: console.error });
+});
 ```
 
 `send$()` before `connect$()` completes fails with `PORT_NOT_OPEN`. Start `connect$()` from a user gesture (for example a button click); otherwise the browser will not show the port picker. In real apps, handle `error` on this subscription (operation failures are not emitted on `errors$`). A fuller walkthrough is in [Quick Start](./quick-start.md).
