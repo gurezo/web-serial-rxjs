@@ -110,9 +110,9 @@ export const SerialErrorCode = {
    * The user dismissed the port selection dialog.
    *
    * Emitted when `requestPort()` rejects with `NotFoundError` before a port
-   * exists. `errors$` emits once, `connect$` errors, and `state$` returns to
-   * `'idle'` without entering `'error'`. Write failures and disconnect
-   * cancellation use other codes.
+   * exists. `connect$` errors with this code; `errors$` does not emit it;
+   * `state$` returns to `'idle'` without entering `'error'`. Write failures
+   * and disconnect cancellation use other codes.
    *
    * **Suggested action**: This is a normal condition - no action required, but you may want
    * to inform the user that port selection was cancelled.
