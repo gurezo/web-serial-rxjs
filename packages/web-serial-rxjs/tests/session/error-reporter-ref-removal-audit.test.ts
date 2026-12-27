@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
  * The factory must wire every dependency in a single forward direction, so
  * there is no mutable `errorReporterRef` placeholder and no non-null
  * assertions that assume initialization order. Keep in sync with the receive
- * pipeline decoupling (`bufferErrors$`) and `port-teardown.ts`.
+ * pipeline decoupling (`onBufferError`) and `port-teardown.ts`.
  */
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -38,6 +38,6 @@ describe('errorReporterRef removal audit (#476)', () => {
     const source = readSessionSource('internal/receive-pipeline.ts');
 
     expect(source).not.toContain('reportError');
-    expect(source).toContain('bufferErrors$');
+    expect(source).toContain('onBufferError');
   });
 });

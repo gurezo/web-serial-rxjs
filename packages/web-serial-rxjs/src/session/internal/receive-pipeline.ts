@@ -11,6 +11,15 @@ import type { ResolvedSerialSessionOptions } from '../serial-session-options';
  */
 export interface ReceivePipelineDeps {
   resolvedOptions: ResolvedSerialSessionOptions;
+  /**
+   * Invoked when the incomplete line tail exceeds `lineBuffer.maxChars`.
+   * The factory routes this into the session's single error-reporting entry
+   * point so the receive pipeline stays decoupled from error reporting and
+   * initialization order.
+   *
+   * @see {@link https://github.com/gurezo/web-serial-rxjs/issues/476 | Issue #476}
+   */
+  onBufferError: (error: SerialError) => void;
 }
 
 /**
@@ -22,14 +31,6 @@ export interface ReceivePipelineDeps {
 export interface ReceivePipeline {
   receive$: Observable<string>;
   lines$: Observable<string>;
-  /**
-   * Buffer-overflow errors produced while decoding chunks. The factory pipes
-   * these into the session's single error-reporting entry point so the receive
-   * pipeline stays decoupled from error reporting and initialization order.
-   *
-   * @see {@link https://github.com/gurezo/web-serial-rxjs/issues/476 | Issue #476}
-   */
-  bufferErrors$: Observable<SerialError>;
   clearLineBuffer: () => void;
   handleChunk: (text: string) => void;
   complete: () => void;
@@ -41,16 +42,14 @@ export interface ReceivePipeline {
 export function createReceivePipeline(
   deps: ReceivePipelineDeps,
 ): ReceivePipeline {
-  const { resolvedOptions } = deps;
+  const { resolvedOptions, onBufferError } = deps;
 
   const receiveSubject = new Subject<string>();
   const linesSubject = new Subject<string>();
-  const bufferErrorsSubject = new Subject<SerialError>();
   const lineBuffer: LineBuffer = createLineBuffer(resolvedOptions.lineBuffer);
 
   const receive$ = receiveSubject.asObservable();
   const lines$ = linesSubject.asObservable();
-  const bufferErrors$ = bufferErrorsSubject.asObservable();
 
   const clearLineBuffer = (): void => {
     lineBuffer.clear();
@@ -60,7 +59,7 @@ export function createReceivePipeline(
     receiveSubject.next(text);
     const { lines, overflowed } = lineBuffer.feed(text);
     if (overflowed) {
-      bufferErrorsSubject.next(
+      onBufferError(
         new SerialError(
           SerialErrorCode.LINE_BUFFER_OVERFLOW,
           'Line buffer exceeded maxChars; leading data was discarded',
@@ -76,13 +75,11 @@ export function createReceivePipeline(
   const complete = (): void => {
     receiveSubject.complete();
     linesSubject.complete();
-    bufferErrorsSubject.complete();
   };
 
   return {
     receive$,
     lines$,
-    bufferErrors$,
     clearLineBuffer,
     handleChunk,
     complete,

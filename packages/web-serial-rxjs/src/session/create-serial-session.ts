@@ -100,7 +100,13 @@ export function createSerialSession(
   const isDisposed = (): boolean =>
     controller.status === SerialSessionStatus.Disposed;
 
-  const receivePipeline = createReceivePipeline({ resolvedOptions });
+  // Overflow can only happen after connect, so the callback is wired once
+  // reportError exists and before the session is returned.
+  let onBufferError: (error: SerialError) => void = () => undefined;
+  const receivePipeline = createReceivePipeline({
+    resolvedOptions,
+    onBufferError: (error) => onBufferError(error),
+  });
 
   const { teardownPump, closePortSafely, captureResources, teardownResources } =
     createPortTeardown({
@@ -117,11 +123,7 @@ export function createSerialSession(
       teardownResources,
     });
 
-  // Route receive-side buffer overflows through the single reportError entry
-  // point. The subscription completes when the pipeline completes on dispose.
-  receivePipeline.bufferErrors$.subscribe((error) =>
-    reportError(error, { fallbackCode: error.code }),
-  );
+  onBufferError = (error) => reportError(error, { fallbackCode: error.code });
 
   const lifecycle = createSessionLifecycle({
     controller,
