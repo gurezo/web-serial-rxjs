@@ -230,6 +230,7 @@ For framework-specific cleanup hooks (Angular `ngOnDestroy`, React `useEffect`, 
 
 ## Next steps
 
+- Migrating from v4 is covered in [Migrating to v5](./migration-v5.md).
 - See [API concepts and design notes](./concepts.md) for the full list of streams and methods.
 - Chunk-mode reception, ordered sends, detailed error handling, port filters, and more recipes are in [Advanced Usage](./advanced-usage.md).
 - Connection and receive/send problems: [Troubleshooting](./troubleshooting.md).
