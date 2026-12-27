@@ -102,7 +102,7 @@ export function useSerialClient(initialBaudRate = 9600): UseSerialClientReturn {
     stateSub.unsubscribe();
     receiveSub.unsubscribe();
     errorsSub.unsubscribe();
-    controller.dispose();
+    void controller.dispose();
   });
 
   return {

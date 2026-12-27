@@ -21,7 +21,7 @@ export class SerialClientService implements OnDestroy {
   readonly errors$: Observable<SerialError> = this.controller.errors$;
 
   ngOnDestroy(): void {
-    this.controller.dispose();
+    void this.controller.dispose();
   }
 
   connect$(baudRate?: number): Observable<void> {

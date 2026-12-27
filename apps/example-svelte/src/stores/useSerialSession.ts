@@ -96,7 +96,7 @@ export function useSerialSession(
   onDestroy(() => {
     terminalSub.unsubscribe();
     errorSub.unsubscribe();
-    controller.dispose();
+    void controller.dispose();
   });
 
   const showOperationError = (error: unknown): void => {

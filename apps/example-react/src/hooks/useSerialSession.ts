@@ -94,7 +94,7 @@ export function useSerialSession(
     );
     return () => {
       sub.unsubscribe();
-      controller.dispose();
+      void controller.dispose();
       controllerRef.current = null;
     };
   }, []);
