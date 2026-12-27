@@ -61,10 +61,6 @@ export interface ReadPump {
    * Safe to call multiple times or before `start()`.
    */
   stop(): Promise<void>;
-  /**
-   * `true` while the internal loop is actively reading.
-   */
-  readonly isRunning: boolean;
 }
 
 /**
@@ -181,9 +177,6 @@ export function createReadPump(
       } finally {
         releaseReader();
       }
-    },
-    get isRunning(): boolean {
-      return running;
     },
   };
 }

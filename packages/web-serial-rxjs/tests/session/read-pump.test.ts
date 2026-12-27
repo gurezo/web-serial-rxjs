@@ -54,7 +54,6 @@ describe('createReadPump', () => {
 
     expect(chunks).toEqual(['hello', ' world']);
     expect(onError).not.toHaveBeenCalled();
-    expect(pump.isRunning).toBe(true);
 
     await pump.stop();
   });
@@ -104,7 +103,6 @@ describe('createReadPump', () => {
       expect(received.code).toBe(SerialErrorCode.READ_FAILED);
       expect(received.message).toContain('boom');
     }
-    expect(pump.isRunning).toBe(false);
   });
 
   it('emits a CONNECTION_LOST SerialError when port.readable is null', () => {
@@ -125,7 +123,6 @@ describe('createReadPump', () => {
     if (received instanceof SerialError) {
       expect(received.code).toBe(SerialErrorCode.CONNECTION_LOST);
     }
-    expect(pump.isRunning).toBe(false);
   });
 
   it('notifies onDone when the stream ends with done:true', async () => {
@@ -146,7 +143,6 @@ describe('createReadPump', () => {
 
     expect(onDone).toHaveBeenCalledTimes(1);
     expect(onError).not.toHaveBeenCalled();
-    expect(pump.isRunning).toBe(false);
   });
 
   it('stop() cancels the reader and suppresses further onError emissions', async () => {
@@ -165,7 +161,6 @@ describe('createReadPump', () => {
 
     await pump.stop();
 
-    expect(pump.isRunning).toBe(false);
     expect(() => controller.enqueue(new TextEncoder().encode('after-stop'))).toThrow();
     expect(chunks).toEqual(['before-stop']);
     expect(onError).not.toHaveBeenCalled();
@@ -175,14 +170,16 @@ describe('createReadPump', () => {
     const { stream } = makeStream();
     const port = makePort({ readable: stream });
 
+    const onChunk = vi.fn();
     const pump = createReadPump(port, {
-      onChunk: vi.fn(),
+      onChunk,
       onError: vi.fn(),
     });
 
     await pump.stop();
     pump.start();
+    await flushMicrotasks();
 
-    expect(pump.isRunning).toBe(false);
+    expect(onChunk).not.toHaveBeenCalled();
   });
 });

@@ -34,9 +34,6 @@ function createPumpStub(calls: string[], stopError?: unknown): ReadPump {
         throw stopError;
       }
     }),
-    get isRunning(): boolean {
-      return false;
-    },
   };
 }
 

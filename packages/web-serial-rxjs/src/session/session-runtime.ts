@@ -101,13 +101,6 @@ export const ALLOWED_TRANSITIONS = {
 export type AllowedTransition<T extends SerialSessionStatusType> =
   (typeof ALLOWED_TRANSITIONS)[T][number];
 
-/** @internal */
-export function runtimeToSessionStatus(
-  runtime: SessionRuntime,
-): SerialSessionStatusType {
-  return runtime.status;
-}
-
 /**
  * Map internal runtime to the public {@link SerialSessionState} payload.
  *
@@ -249,8 +242,8 @@ export function createSessionRuntimeController(
   );
 
   const transition = (next: SessionRuntime): boolean => {
-    const from = runtimeToSessionStatus(runtime);
-    const to = runtimeToSessionStatus(next);
+    const from = runtime.status;
+    const to = next.status;
 
     if (from === to) {
       return false;
@@ -278,7 +271,7 @@ export function createSessionRuntimeController(
       return runtime;
     },
     get status() {
-      return runtimeToSessionStatus(runtime);
+      return runtime.status;
     },
     get state$() {
       return subject.asObservable();

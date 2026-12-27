@@ -962,9 +962,6 @@ describe('lifecycle race conditions (#477)', () => {
               return undefined;
             },
             stop,
-            get isRunning() {
-              return false;
-            },
           };
         },
       );
@@ -1382,9 +1379,6 @@ describe('lifecycle race conditions (#477)', () => {
           throw new Error('pump start failed');
         },
         stop,
-        get isRunning() {
-          return false;
-        },
       });
 
       const session = createSerialSession();

@@ -20,7 +20,6 @@ import {
   createUnsupportedRuntime,
   isValidTransition,
   runtimeToPublicState,
-  runtimeToSessionStatus,
 } from '../../src/session/session-runtime';
 
 const S = SerialSessionStatus;
@@ -43,7 +42,6 @@ function createMockPump(): ReadPump {
   return {
     start: vi.fn(),
     stop: vi.fn().mockResolvedValue(undefined),
-    isRunning: false,
   };
 }
 
@@ -53,14 +51,14 @@ describe('session-runtime', () => {
       const runtime = createInitialRuntime(true);
 
       expect(runtime).toEqual(createIdleRuntime());
-      expect(runtimeToSessionStatus(runtime)).toBe(S.Idle);
+      expect(runtime.status).toBe(S.Idle);
     });
 
     it('createInitialRuntime returns unsupported when not supported', () => {
       const runtime = createInitialRuntime(false);
 
       expect(runtime).toEqual(createUnsupportedRuntime());
-      expect(runtimeToSessionStatus(runtime)).toBe(S.Unsupported);
+      expect(runtime.status).toBe(S.Unsupported);
     });
 
     it('createConnectedRuntime holds port and pump', () => {
