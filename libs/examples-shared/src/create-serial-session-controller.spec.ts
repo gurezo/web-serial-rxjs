@@ -306,12 +306,13 @@ describe('createSerialSessionController', () => {
     const controller = createSerialSessionController();
     const mock = latestMock();
     let resolveDispose: (() => void) | undefined;
-    mock.dispose.mockImplementation(
-      () =>
-        new Promise<void>((resolve) => {
-          resolveDispose = resolve;
-        }),
-    );
+    let disposePromise: Promise<void> | undefined;
+    mock.dispose.mockImplementation(() => {
+      disposePromise ??= new Promise<void>((resolve) => {
+        resolveDispose = resolve;
+      });
+      return disposePromise;
+    });
 
     let firstSettled = false;
     let secondSettled = false;
