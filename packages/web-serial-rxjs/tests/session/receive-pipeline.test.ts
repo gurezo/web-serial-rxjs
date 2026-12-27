@@ -1,38 +1,49 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { SerialError } from '../../src/errors/serial-error';
 import { SerialErrorCode } from '../../src/errors/serial-error-code';
 import { createReceivePipeline } from '../../src/session/internal/receive-pipeline';
 import { resolveSerialSessionOptions } from '../../src/session/serial-session-options';
 
-describe('createReceivePipeline bufferErrors$ (#476)', () => {
-  it('emits LINE_BUFFER_OVERFLOW when the line tail exceeds maxChars', () => {
+describe('createReceivePipeline onBufferError (#476)', () => {
+  it('reports LINE_BUFFER_OVERFLOW when the line tail exceeds maxChars', () => {
+    const onBufferError = vi.fn<(error: SerialError) => void>();
     const pipeline = createReceivePipeline({
       resolvedOptions: resolveSerialSessionOptions({
         lineBuffer: { maxChars: 3 },
       }),
+      onBufferError,
     });
-
-    const codes: SerialErrorCode[] = [];
-    pipeline.bufferErrors$.subscribe((error) => codes.push(error.code));
 
     pipeline.handleChunk('abcd');
 
-    expect(codes).toEqual([SerialErrorCode.LINE_BUFFER_OVERFLOW]);
+    expect(onBufferError).toHaveBeenCalledTimes(1);
+    const error = onBufferError.mock.calls[0]?.[0];
+    expect(error).toBeInstanceOf(SerialError);
+    expect(error?.code).toBe(SerialErrorCode.LINE_BUFFER_OVERFLOW);
   });
 
-  it('completes bufferErrors$ when the pipeline completes', () => {
+  it('completes receive$ and lines$ when the pipeline completes', () => {
     const pipeline = createReceivePipeline({
       resolvedOptions: resolveSerialSessionOptions(),
+      onBufferError: vi.fn(),
     });
 
-    let completed = false;
-    pipeline.bufferErrors$.subscribe({
+    let receiveCompleted = false;
+    let linesCompleted = false;
+    pipeline.receive$.subscribe({
       complete: () => {
-        completed = true;
+        receiveCompleted = true;
+      },
+    });
+    pipeline.lines$.subscribe({
+      complete: () => {
+        linesCompleted = true;
       },
     });
 
     pipeline.complete();
 
-    expect(completed).toBe(true);
+    expect(receiveCompleted).toBe(true);
+    expect(linesCompleted).toBe(true);
   });
 });

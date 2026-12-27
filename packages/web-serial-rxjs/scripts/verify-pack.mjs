@@ -23,6 +23,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { REMOVED_SESSION_APIS } from './public-api-allowlist.mjs';
+import {
+  collectReachableDeclarations,
+  listDeclarationFiles,
+  listDeclarationMapFiles,
+  listUnreachableDeclarationFiles,
+} from './declaration-graph.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -36,6 +42,7 @@ const REQUIRED_FILES = [
   'LICENSE',
   'dist/index.mjs',
   'dist/index.d.ts',
+  'dist/web-serial-types.d.ts',
   'package.json',
 ];
 
@@ -123,6 +130,83 @@ function assertRequiredFiles(packageDir, files) {
   console.log('Verified required publish files are present in the tarball.');
 }
 
+function assertPackedDeclarations(packageDir, files) {
+  const maps = files.filter((path) => path.endsWith('.d.ts.map'));
+  if (maps.length > 0) {
+    fail(
+      `Declaration maps must not be published (they point at unpackaged src):\n${maps
+        .map((path) => `  - ${path}`)
+        .join('\n')}`,
+    );
+  }
+
+  const distRoot = join(packageDir, 'dist');
+  const leftoverMaps = existsSync(distRoot)
+    ? listDeclarationMapFiles(distRoot)
+    : [];
+  if (leftoverMaps.length > 0) {
+    fail(
+      `Packed dist still contains declaration maps:\n${leftoverMaps
+        .map((path) => `  - dist/${path}`)
+        .join('\n')}`,
+    );
+  }
+
+  const { reachable, missing } = collectReachableDeclarations(distRoot);
+  if (missing.length > 0) {
+    fail(
+      `Packed declarations are missing files referenced by the public graph:\n${missing
+        .map((entry) => `  - ${entry}`)
+        .join('\n')}`,
+    );
+  }
+
+  const unreachable = listUnreachableDeclarationFiles(distRoot, reachable);
+  if (unreachable.length > 0) {
+    fail(
+      `Packed tarball includes declarations unreachable from dist/index.d.ts:\n${unreachable
+        .map((path) => `  - dist/${path}`)
+        .join('\n')}`,
+    );
+  }
+
+  const packedDeclarations = files.filter((path) => path.endsWith('.d.ts'));
+  const reachableRelative = new Set(
+    [...reachable].map((fullPath) =>
+      relative(packageDir, fullPath).split(sep).join('/'),
+    ),
+  );
+  const unexpected = packedDeclarations.filter(
+    (path) => !reachableRelative.has(path),
+  );
+  if (unexpected.length > 0) {
+    fail(
+      `Packed tarball includes unexpected declaration files:\n${unexpected
+        .map((path) => `  - ${path}`)
+        .join('\n')}`,
+    );
+  }
+
+  const missingReachable = [...reachableRelative].filter(
+    (path) => !files.includes(path),
+  );
+  if (missingReachable.length > 0) {
+    fail(
+      `Packed tarball is missing declarations referenced by dist/index.d.ts:\n${missingReachable
+        .map((path) => `  - ${path}`)
+        .join('\n')}`,
+    );
+  }
+
+  if (listDeclarationFiles(distRoot).length === 0) {
+    fail('Packed tarball contains no declaration files.');
+  }
+
+  console.log(
+    'Verified packed declarations are reachable from dist/index.d.ts and omit maps.',
+  );
+}
+
 function assertNoForbiddenPaths(files) {
   const forbidden = files.filter((path) =>
     FORBIDDEN_PREFIXES.some(
@@ -140,10 +224,14 @@ function assertNoForbiddenPaths(files) {
 }
 
 function assertPackageMetadata(packageDir) {
-  const pkg = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8'));
+  const pkg = JSON.parse(
+    readFileSync(join(packageDir, 'package.json'), 'utf8'),
+  );
 
   if (pkg.name !== EXPECTED_NAME) {
-    fail(`package.json name mismatch: actual=${pkg.name} expected=${EXPECTED_NAME}`);
+    fail(
+      `package.json name mismatch: actual=${pkg.name} expected=${EXPECTED_NAME}`,
+    );
   }
   if (pkg.homepage !== EXPECTED_HOMEPAGE) {
     fail(
@@ -162,7 +250,9 @@ function assertPackageMetadata(packageDir) {
     );
   }
 
-  console.log('Verified package.json name, homepage, repository, and bugs URLs.');
+  console.log(
+    'Verified package.json name, homepage, repository, and bugs URLs.',
+  );
   return pkg;
 }
 
@@ -171,9 +261,7 @@ function assertVersionMatchesTag(pkg) {
   const refName = process.env.GITHUB_REF_NAME;
 
   if (refType !== 'tag' || !refName) {
-    console.log(
-      'Skipped package version ↔ Git tag check (not a tag CI run).',
-    );
+    console.log('Skipped package version ↔ Git tag check (not a tag CI run).');
     return;
   }
 
@@ -187,7 +275,9 @@ function assertVersionMatchesTag(pkg) {
       `package.json version (${pkg.version}) does not match Git tag ${refName} (expected ${expectedVersion})`,
     );
   }
-  console.log(`Verified package version ${pkg.version} matches tag ${refName}.`);
+  console.log(
+    `Verified package version ${pkg.version} matches tag ${refName}.`,
+  );
 }
 
 function splitMarkdownSegments(source) {
@@ -376,16 +466,18 @@ async function fetchMajorLink(href) {
 async function assertMajorHttpsLinks(links) {
   const unique = [
     ...new Set(
-      links.filter((href) => href.startsWith('https://')).map((href) => {
-        try {
-          const url = new URL(href);
-          // Drop fragment for fetch
-          url.hash = '';
-          return url.toString();
-        } catch {
-          return href;
-        }
-      }),
+      links
+        .filter((href) => href.startsWith('https://'))
+        .map((href) => {
+          try {
+            const url = new URL(href);
+            // Drop fragment for fetch
+            url.hash = '';
+            return url.toString();
+          } catch {
+            return href;
+          }
+        }),
     ),
   ];
 
@@ -451,7 +543,9 @@ async function assertReadmeLinks(packageDir) {
     assertRelativeLinksResolve(packageDir, readmeName, links);
     await assertMajorHttpsLinks(links);
   }
-  console.log('Verified package README relative links resolve inside the tarball.');
+  console.log(
+    'Verified package README relative links resolve inside the tarball.',
+  );
 }
 
 async function maybeRunSmoke(tarballPath) {
@@ -499,6 +593,7 @@ async function main() {
 
     assertRequiredFiles(packageDir, files);
     assertNoForbiddenPaths(files);
+    assertPackedDeclarations(packageDir, files);
     const pkg = assertPackageMetadata(packageDir);
     assertVersionMatchesTag(pkg);
     assertRemovedApisNotMisdocumented(packageDir);
