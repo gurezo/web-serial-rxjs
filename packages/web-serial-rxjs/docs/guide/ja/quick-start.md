@@ -230,6 +230,7 @@ Angular の `ngOnDestroy`、React の `useEffect` cleanup、Vue の `onUnmounted
 
 ## 次のステップ
 
+- v4 からの移行は [v4 → v5 マイグレーション](./migration-v5.md) を参照してください。
 - 公開メソッドとストリームの一覧は [概念と設計メモ](./concepts.md) を参照してください。
 - チャンク単位の受信、送信の順序制御、エラー分岐の詳細、ポートフィルタなどは [高度な使用方法](./advanced-usage.md) を参照してください。
 - 接続や送受信の問題は [トラブルシューティング](./troubleshooting.md) を参照してください。

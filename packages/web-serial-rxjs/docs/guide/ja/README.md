@@ -4,7 +4,7 @@
 
 canonical なドキュメント構成は [ARCHITECTURE.ja.md](https://github.com/gurezo/web-serial-rxjs/blob/main/packages/web-serial-rxjs/docs/ARCHITECTURE.ja.md) を参照してください。
 
-このページが唯一の全件索引です。まず Getting Started を読み、目的に応じて How-to、Reference、Project を開いてください。
+このページが唯一の全件索引です。まず Getting Started を読み、目的に応じて How-to、Reference、設計メモ、Project を開いてください。
 
 ## Getting Started
 
@@ -32,12 +32,19 @@ canonical なドキュメント構成は [ARCHITECTURE.ja.md](https://github.com
 
 ## Reference
 
-生成された API ドキュメントと、その横に置く手書きの設計メモです。
+生成された API ドキュメントと、利用時に参照する概念の補足です。
 
 | ドキュメント | 用途 |
 | --- | --- |
 | **[英語 TypeDoc API Reference](../../api/modules.html)** | 公開 API の型・引数・戻り値の網羅的な仕様 |
 | **[API の概念と設計メモ](./concepts.md)** | オプション・エラーコード・型の表形式補足、差し替え可能な `SerialSession` 契約、[対応範囲](./concepts.md#対応範囲テキスト--バイナリ--文字コード) |
+
+## 設計メモ（未実装）
+
+現行リリースでは未実装の機能について、設計判断だけを記録したページです。利用手順の Reference ではありません。
+
+| ドキュメント | 用途 |
+| --- | --- |
 | **[バイナリ受信 API — 設計判断](./binary-receive-design.md)** | v5.x は加算的 `receiveBytes$`。現行リリースでは未実装。go / no-go 条件 |
 | **[`send$()` 書き込みタイムアウトと中断 — 設計判断](./send-timeout-abort-design.md)** | timeout / abort 後の書き込み・キュー・ポート契約。実装は別 PR |
 

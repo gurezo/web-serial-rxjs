@@ -82,6 +82,71 @@ export function extractHtmlTitle(html, fallback = 'web-serial-rxjs') {
   return title || fallback;
 }
 
+export function decodeHtmlEntities(value) {
+  return String(value)
+    .replaceAll('&quot;', '"')
+    .replaceAll('&#39;', "'")
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&amp;', '&');
+}
+
+export function stripHtmlTags(html) {
+  return decodeHtmlEntities(String(html).replace(/<[^>]+>/g, ' '))
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function extractHtmlHeading(html, fallback = 'web-serial-rxjs') {
+  const match = html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i);
+  if (!match) {
+    return fallback;
+  }
+  const heading = stripHtmlTags(match[1]);
+  return heading || fallback;
+}
+
+function truncateDescription(text, maxLength = 160) {
+  if (text.length <= maxLength) {
+    return text;
+  }
+  return `${text.slice(0, maxLength - 1).trimEnd()}…`;
+}
+
+/**
+ * First summary paragraph after the page heading. Skips image-only and empty blocks.
+ */
+export function extractHtmlDescription(html, fallback = DEFAULT_DOCS_DESCRIPTION) {
+  const headingMatch = html.match(/<h1\b[^>]*>[\s\S]*?<\/h1>/i);
+  const afterHeading = headingMatch
+    ? html.slice(headingMatch.index + headingMatch[0].length)
+    : html;
+  const paragraphRegex = /<p\b[^>]*>([\s\S]*?)<\/p>/gi;
+  let match;
+  while ((match = paragraphRegex.exec(afterHeading)) !== null) {
+    const withoutMedia = match[1]
+      .replace(/<img\b[^>]*>/gi, '')
+      .replace(/<\/?picture\b[^>]*>/gi, '');
+    const text = stripHtmlTags(withoutMedia);
+    if (text) {
+      return truncateDescription(text);
+    }
+  }
+  return fallback;
+}
+
+export function rewriteHtmlTitle(html, title) {
+  return html.replace(/<title>[^<]*<\/title>/i, `<title>${escapeHtmlAttr(title)}</title>`);
+}
+
+export function rewriteHtmlDescription(html, description) {
+  const tag = `<meta name="description" content="${escapeHtmlAttr(description)}"/>`;
+  if (/<meta\s+name=["']description["'][^>]*>/i.test(html)) {
+    return html.replace(/<meta\s+name=["']description["'][^>]*>/i, tag);
+  }
+  return html.replace(/<\/title>/i, `</title>${tag}`);
+}
+
 export function buildToolbarLinks({
   locale,
   guideIndexHref,

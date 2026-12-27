@@ -15,8 +15,11 @@ import {
 import {
   buildSeoMetaTags,
   buildToolbarLinks,
-  extractHtmlTitle,
+  extractHtmlDescription,
+  extractHtmlHeading,
   injectSeoMetaTags,
+  rewriteHtmlDescription,
+  rewriteHtmlTitle,
 } from './docs-theme.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -120,10 +123,20 @@ function rewriteGuideHtml(html, { locale, pagePath, guideRelPath }) {
 
   const lang = locale === 'ja' ? 'ja' : 'en';
   next = next.replace(/<html class="default" lang="en"/, `<html class="default" lang="${lang}"`);
+  if (locale === 'ja') {
+    next = next.replaceAll('assets/navigation.js', 'assets/navigation-ja.js');
+  }
+
+  const heading = extractHtmlHeading(next);
+  const pageTitle = `${heading} | web-serial-rxjs`;
+  const description = extractHtmlDescription(next);
+  next = rewriteHtmlTitle(next, pageTitle);
+  next = rewriteHtmlDescription(next, description);
 
   next = injectSeoMetaTags(next, {
-    title: extractHtmlTitle(next),
+    title: pageTitle,
     canonicalPath: guideRelPath,
+    description,
   });
 
   return next;
