@@ -152,13 +152,11 @@ export function createSerialSession(
     dispose: lifecycle.dispose,
     dispose$: lifecycle.dispose$,
     send$(data: SerialPayload): Observable<void> {
-      if (isDisposed()) {
-        return new Observable<void>((subscriber) => {
-          subscriber.error(createDisposedError());
-        });
-      }
-
       return defer(() => {
+        if (isDisposed()) {
+          throw createDisposedError();
+        }
+
         const payload = snapshotSerialPayload(data, textEncoder);
         return sendQueue.enqueue(async () => {
           try {
