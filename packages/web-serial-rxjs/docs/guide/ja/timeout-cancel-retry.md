@@ -34,7 +34,7 @@ Parent: [#535](https://github.com/gurezo/web-serial-rxjs/issues/535) · Issue: [
 | 読み取り停止 | デバイス切断とアプリ終了を区別する |
 | 応答タイムアウト | コマンドの冪等性を確認してから再試行する |
 | 送信失敗 | 同じデータを自動再送してよいか利用側で判断する |
-| `dispose$` 後 | 再試行しない（新しい `SerialSession` を作る） |
+| `dispose()` 後 | 再試行しない（新しい `SerialSession` を作る） |
 
 ## 接続のタイムアウト
 
@@ -106,7 +106,7 @@ destroy$.complete();
 
 `send$` を待機中に `takeUntil` / `timeout` / unsubscribe すると、その送信はポートへ書かれません。すでに `writer.write()` が始まっている送信は、subscriber への通知だけが止まり、書き込み自体は中断されません。RxJS の `timeout` は購読解除であり、止まった `writer.write()` を abort しません。
 
-`disconnect$`、`dispose$`、および `'connected'` へ進む `connect$` も、まだ `writer.write()` が始まっていない `send$` を破棄します。その subscriber は `PORT_NOT_OPEN` で失敗し、`errors$` には出ません。実行中の write は中断されず、次の `send$` はその完了を待ちます。
+`disconnect$`、`dispose()`、および `'connected'` へ進む `connect$` も、まだ `writer.write()` が始まっていない `send$` を破棄します。その subscriber は `PORT_NOT_OPEN` で失敗し、`errors$` には出ません。実行中の write は中断されず、次の `send$` はその完了を待ちます。
 
 将来の `send$(data, { signal, timeoutMs })` は、購読解除とは別に書き込みを中断する契約です。現行リリースにはまだありません。詳細は [`send$()` 書き込みタイムアウトと中断 — 設計判断](./send-timeout-abort-design.md) を参照してください。
 
@@ -114,7 +114,7 @@ destroy$.complete();
 
 フレームワーク非依存の型: `destroy$` Subject を持ち、cleanup で complete します。
 
-> **subscription 解除 ≠ session dispose。** `takeUntil` や `unsubscribe()` で UI への配信を止めても、serial port や read pump は teardown されません。session 所有者の破棄時には `dispose$().subscribe()` も呼んでください — [Framework 別 session ライフサイクル](./framework-session-lifecycle.md) を参照。
+> **subscription 解除 ≠ session dispose。** `takeUntil` や `unsubscribe()` で UI への配信を止めても、serial port や read pump は teardown されません。session 所有者の破棄時には `await session.dispose()` も呼んでください — [Framework 別 session ライフサイクル](./framework-session-lifecycle.md) を参照。
 
 `connect$()` 自体を `'connecting'` 中に unsubscribe すると、その接続試行は破棄されます。開いてしまったポートは閉じ、次の `connect$()` とは競合しません。接続後の `receive$` などの unsubscribe は、上のとおりポートを閉じません。
 
@@ -159,7 +159,7 @@ session.lines$
 | --- | --- |
 | 切断後の一時的な `PORT_OPEN_FAILED` | `OPERATION_CANCELLED`（ユーザーがダイアログを閉じた） |
 | 応答タイムアウト後の冪等な読み取りクエリ | 非冪等コマンド（`MOTOR_START`、`WRITE_FLASH` など） |
-| fatal エラー後の **制限付き**再接続（後述） | `dispose$` / `SESSION_DISPOSED` の後 |
+| fatal エラー後の **制限付き**再接続（後述） | `dispose()` / `SESSION_DISPOSED` の後 |
 | | ケーブル未接続のままの無限再接続 |
 
 ```typescript
@@ -239,7 +239,7 @@ session.errors$.subscribe((error) => {
 
 ## `disposed` では再接続しない
 
-`dispose$()` のあと、セッションは終端です。`connect$` / `send$` は `SESSION_DISPOSED` で失敗します。再接続が必要なら **新しい** `SerialSession` を作成してください（ボーレート変更後など）。
+`dispose()` のあと、セッションは終端です。`connect$` / `send$` は `SESSION_DISPOSED` で失敗します。再接続が必要なら **新しい** `SerialSession` を作成してください（ボーレート変更後など）。
 
 ```typescript
 import { firstValueFrom, take } from 'rxjs';
@@ -277,7 +277,7 @@ session.send$('MOTOR_START\r\n').subscribe({
 pnpm --filter @gurezo/web-serial-rxjs exec vitest run tests/session/timeout-cancel-retry-recipes.test.ts
 ```
 
-失敗の投入には [実機なしテスト](./testing.md) の Fake（`failNextConnect` / `failConnectTimes` / `hangNextConnect` / `failNextSend` / `dispose$`）を使います。
+失敗の投入には [実機なしテスト](./testing.md) の Fake（`failNextConnect` / `failConnectTimes` / `hangNextConnect` / `failNextSend` / 非推奨の `dispose$`）を使います。
 
 ## 関連
 

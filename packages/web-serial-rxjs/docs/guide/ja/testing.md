@@ -104,7 +104,6 @@ export function createFakeSerialSession(): FakeSerialSessionHandle {
           nextConnectError = undefined;
           stateSubject.next({ status: SerialSessionStatus.Connecting });
           stateSubject.next({ status: SerialSessionStatus.Idle });
-          errorsSubject.next(error);
           return throwError(() => error);
         }
         stateSubject.next({ status: SerialSessionStatus.Connecting });
@@ -122,6 +121,7 @@ export function createFakeSerialSession(): FakeSerialSessionHandle {
         return of(undefined);
       }),
 
+    // dispose$ は非推奨。公開 interface の互換メンバーとして残す
     dispose$: (): Observable<void> =>
       defer(() => {
         stateSubject.next({ status: SerialSessionStatus.Disposed });
@@ -134,7 +134,6 @@ export function createFakeSerialSession(): FakeSerialSessionHandle {
         if (nextSendError !== undefined) {
           const error = nextSendError;
           nextSendError = undefined;
-          errorsSubject.next(error);
           return throwError(() => error);
         }
         return of(undefined);

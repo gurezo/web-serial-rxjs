@@ -1,6 +1,6 @@
 # Advanced Usage
 
-`SerialSession` intentionally exposes a small surface. Most "advanced" workflows are expressed by composing plain RxJS operators over `receive$` and `send$`. If you are new to the API, read [SerialSession overview](./overview.md#serialsession-at-a-glance) and [Quick Start](./quick-start.md) first; this page focuses on **recipes** (line framing, derived streams, and recovery) that the overview defers on purpose. For a pattern → page index, see [Communication pattern Recipes](./recipes.md). For choosing among `receive$`, `lines$`, and `terminalText$`, see [Choosing receive$ / lines$ / terminalText$](./stream-selection.md). For **command + matching reply** flows (`lines$` / `receive$`, wait-then-send, `concatMap` serialization), see the dedicated [Request / Response recipes](./request-response.md). For lifecycle and error patterns, prefer `state$` with `state.status` narrowing and `errors$` with `error.is()` — see [Migrating to v3](./migration-v3.md). For swapping the concrete session via DI or test fakes, see [Swappable public contract](./concepts.md#swappable-public-contract-decision-536) and [Hardware-free testing with a Fake SerialSession](./testing.md).
+`SerialSession` intentionally exposes a small surface. Most "advanced" workflows are expressed by composing plain RxJS operators over `receive$` and `send$`. If you are new to the API, read [SerialSession overview](./overview.md#serialsession-at-a-glance) and [Quick Start](./quick-start.md) first; this page focuses on **recipes** (line framing, derived streams, and recovery) that the overview defers on purpose. For a pattern → page index, see [Communication pattern Recipes](./recipes.md). For choosing among `receive$`, `lines$`, and `terminalText$`, see [Choosing receive$ / lines$ / terminalText$](./stream-selection.md). For **command + matching reply** flows (`lines$` / `receive$`, wait-then-send, `concatMap` serialization), see the dedicated [Request / Response recipes](./request-response.md). For lifecycle, prefer `state$` with `state.status` narrowing. Handle operation failures on that Observable's `error`, and session-scoped failures on `errors$` with `error.is()` — see [Migrating to v5](./migration-v5.md). For swapping the concrete session via DI or test fakes, see [Swappable public contract](./concepts.md#swappable-public-contract-decision-536) and [Hardware-free testing with a Fake SerialSession](./testing.md).
 
 This page maps directly to [issue #228](https://github.com/gurezo/web-serial-rxjs/issues/228): built-in **`lines$`** and the imperative methods cover common cases. Prefer **`state$`** narrowing for connection UI. Patterns such as **`sendLine`**, **`readUntil`**, and **`waitForState`** are still things you build on the core API (no extra exports for those). For a real-world serial-console style app, see [CHIRIMEN PiZeroWebSerialConsole](https://github.com/chirimen-oh/PiZeroWebSerialConsole) (Web Serial over USB OTG); the same recipes apply when you reimplement its read/write loop with `SerialSession`.
 
@@ -210,7 +210,7 @@ session.state$.subscribe((state) => {
 
 ## Unified Error Handling
 
-`errors$` is the primary error channel; `connect$().subscribe({ error })` receives the same `SerialError` instance.
+`errors$` is the session-scoped error channel. Failures of `connect$`, `send$`, and `disconnect$` go only to that subscription's `error`. On a fatal failure, `state.error` is that same `SerialError` instance.
 
 ```typescript
 import { SerialErrorCode } from '@gurezo/web-serial-rxjs';
@@ -226,7 +226,7 @@ session.errors$.subscribe((error) => {
 
 ## Reconnect On Fatal Error
 
-Because fatal failures drive `state$` to `{ status: 'error', error }`, a reconnect policy is straightforward. Prefer a **limited** retry and never reconnect after `dispose$` — see [Timeout / cancel / retry](./timeout-cancel-retry.md). Decide per `SerialErrorCode` with the [Error Recovery Matrix](./troubleshooting.md#error-recovery-matrix). The snippet below is a minimal sketch; add `retry({ count })`, skip `OPERATION_CANCELLED`, and stop when `status === 'disposed'`.
+Because fatal failures drive `state$` to `{ status: 'error', error }`, a reconnect policy is straightforward. Prefer a **limited** retry and never reconnect after `dispose()` — see [Timeout / cancel / retry](./timeout-cancel-retry.md). Decide per `SerialErrorCode` with the [Error Recovery Matrix](./troubleshooting.md#error-recovery-matrix). The snippet below is a minimal sketch; add `retry({ count })`, skip `OPERATION_CANCELLED`, and stop when `status === 'disposed'`.
 
 ```typescript
 import { filter, concatMap } from 'rxjs';
@@ -245,6 +245,6 @@ session.state$
 
 ## Framework Integration
 
-Each example application in this repository demonstrates one idiomatic integration. For **when to call `disconnect$()` vs `dispose$()`** and **where to unsubscribe** in Angular, React, Vue, Svelte, and Vanilla TS, see [Framework session lifecycle](./framework-session-lifecycle.md).
+Each example application in this repository demonstrates one idiomatic integration. For **when to call `disconnect$()` vs `dispose()`** and **where to unsubscribe** in Angular, React, Vue, Svelte, and Vanilla TS, see [Framework session lifecycle](./framework-session-lifecycle.md).
 
 Live apps: [Examples](../../examples/).

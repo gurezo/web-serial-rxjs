@@ -33,11 +33,11 @@ Issue: [#634](https://github.com/gurezo/web-serial-rxjs/issues/634)
 
 | ストリーム | 温度 | 遅延購読への replay | 購読者が 0 のとき | リセット |
 | --- | --- | --- | --- | --- |
-| `receive$` | hot。pump は購読がなくても push する | なし | その間のチャンクは捨てる | `dispose$` で complete |
-| `lines$` | hot | emit 済みの行は replay しない | 未完成 tail はセッションの line buffer に残る。購読者数とは無関係 | 切断と teardown で未完成 tail を捨てる。`dispose$` で complete |
+| `receive$` | hot。pump は購読がなくても push する | なし | その間のチャンクは捨てる | `dispose()` で complete |
+| `lines$` | hot | emit 済みの行は replay しない | 未完成 tail はセッションの line buffer に残る。購読者数とは無関係 | 切断と teardown で未完成 tail を捨てる。`dispose()` で complete |
 | `terminalText$` | 購読者が 1 人以上いるあいだだけ hot multicast | 他の購読者が残っているとき、折りたたみ済みの最新 1 件だけ | 折りたたみ状態と `receive$` への上流購読を捨てる。空白期間のチャンクは畳み込まない | 購読者が 0 になったとき。購読中に `receive$` が complete すれば `terminalText$` も complete する |
 
-`terminalText$` の `maxLines` / `maxChars` は、購読が続いているあいだの上限です。セッションを残したまま最後の購読を外すと、次の購読は空から始まります。表示を残すには、コンポーネントの外で購読を維持するか、利用者が最新文字列を保持してください。購読者がいないときに `dispose$` したあとの再購読は、古い文字列を出さず complete します。
+`terminalText$` の `maxLines` / `maxChars` は、購読が続いているあいだの上限です。セッションを残したまま最後の購読を外すと、次の購読は空から始まります。表示を残すには、コンポーネントの外で購読を維持するか、利用者が最新文字列を保持してください。購読者がいないときに `dispose()` したあとの再購読は、古い文字列を出さず complete します。
 
 ## チャンク境界に依存しない
 

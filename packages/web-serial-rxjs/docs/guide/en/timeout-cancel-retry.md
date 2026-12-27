@@ -34,7 +34,7 @@ Do not collapse these into one “keep trying” loop. A cancelled port picker i
 | Read stopped | Distinguish device unplug from app teardown |
 | Response timeout | Retry only after confirming the command is **idempotent** |
 | Send failure | Decide in the app whether the same payload may be resent |
-| After `dispose$` | **Do not** retry — create a new `SerialSession` |
+| After `dispose()` | **Do not** retry — create a new `SerialSession` |
 
 ## Connect timeout
 
@@ -106,7 +106,7 @@ Cancellation should **complete** the pipeline (or unsubscribe), not feed into an
 
 Unsubscribing from a queued `send$` with `takeUntil`, `timeout`, or `unsubscribe()` skips that write. Once `writer.write()` has started, only subscriber notifications stop; the in-flight write is not aborted. RxJS `timeout` unsubscribes; it does not abort a stalled `writer.write()`.
 
-`disconnect$`, `dispose$`, and a `connect$` that is about to become `'connected'` also drop a `send$` that has not started `writer.write()`. That subscriber errors with `PORT_NOT_OPEN`, and `errors$` does not emit it. The in-flight write is not aborted, and the next `send$` waits for it.
+`disconnect$`, `dispose()`, and a `connect$` that is about to become `'connected'` also drop a `send$` that has not started `writer.write()`. That subscriber errors with `PORT_NOT_OPEN`, and `errors$` does not emit it. The in-flight write is not aborted, and the next `send$` waits for it.
 
 A future `send$(data, { signal, timeoutMs })` is a separate contract that can abort the write. It is not in the current release. See [`send$()` write timeout and abort — design decision](./send-timeout-abort-design.md).
 
@@ -114,7 +114,7 @@ A future `send$(data, { signal, timeoutMs })` is a separate contract that can ab
 
 Framework-agnostic pattern: own a `destroy$` Subject and complete it in cleanup.
 
-> **Subscription cleanup ≠ session dispose.** Stopping UI delivery with `takeUntil` or `unsubscribe()` does not tear down the serial port or read pump. When the session owner is destroyed, also call `dispose$().subscribe()` — see [Framework session lifecycle](./framework-session-lifecycle.md).
+> **Subscription cleanup ≠ session dispose.** Stopping UI delivery with `takeUntil` or `unsubscribe()` does not tear down the serial port or read pump. When the session owner is destroyed, also call `await session.dispose()` — see [Framework session lifecycle](./framework-session-lifecycle.md).
 
 Unsubscribing from `connect$()` while it is `'connecting'` abandons that attempt. A port it already opened is closed, and the next `connect$()` does not race with it. Unsubscribing from `receive$` after the session is connected still does not close the port.
 
@@ -159,7 +159,7 @@ Per-code reconnect / dispose guidance: [Troubleshooting – Error Recovery Matri
 | --- | --- |
 | Transient `PORT_OPEN_FAILED` after a previous disconnect | `OPERATION_CANCELLED` (user closed the picker) |
 | Idempotent read-only queries after a response timeout | Non-idempotent commands (`MOTOR_START`, `WRITE_FLASH`, …) |
-| Bounded reconnect after a fatal error (see below) | Anything after `dispose$` / `SESSION_DISPOSED` |
+| Bounded reconnect after a fatal error (see below) | Anything after `dispose()` / `SESSION_DISPOSED` |
 | | Infinite reconnect while the cable is unplugged |
 
 ```typescript
@@ -239,7 +239,7 @@ session.errors$.subscribe((error) => {
 
 ## Do not reconnect after `disposed`
 
-After `dispose$()`, the session is terminal. `connect$` / `send$` fail with `SESSION_DISPOSED`. Create a **new** `SerialSession` if you need another connection (for example after a baud-rate change).
+After `dispose()`, the session is terminal. `connect$` / `send$` fail with `SESSION_DISPOSED`. Create a **new** `SerialSession` if you need another connection (for example after a baud-rate change).
 
 ```typescript
 import { firstValueFrom, take } from 'rxjs';
@@ -277,7 +277,7 @@ session.send$('MOTOR_START\r\n').subscribe({
 pnpm --filter @gurezo/web-serial-rxjs exec vitest run tests/session/timeout-cancel-retry-recipes.test.ts
 ```
 
-Drive failures with the Fake from [Hardware-free testing](./testing.md) (`failNextConnect`, `failConnectTimes`, `hangNextConnect`, `failNextSend`, `dispose$`).
+Drive failures with the Fake from [Hardware-free testing](./testing.md) (`failNextConnect`, `failConnectTimes`, `hangNextConnect`, `failNextSend`, deprecated `dispose$`).
 
 ## Related
 
