@@ -195,11 +195,141 @@ describe('createSerialSessionController', () => {
     expect(onError).toHaveBeenCalledWith(err);
   });
 
-  it('dispose で dispose を呼ぶ', () => {
+  it('receive$ は遅れて購読した側に過去のチャンクを再送しない', () => {
+    const controller = createSerialSessionController();
+    const mock = latestMock();
+    const first: string[] = [];
+    const late: string[] = [];
+
+    const firstSub = controller.receive$.subscribe((value) => first.push(value));
+    mock.receiveSubject.next('chunk-1');
+
+    const lateSub = controller.receive$.subscribe((value) => late.push(value));
+    expect(late).toEqual([]);
+
+    mock.receiveSubject.next('chunk-2');
+    expect(first).toEqual(['chunk-1', 'chunk-2']);
+    expect(late).toEqual(['chunk-2']);
+
+    firstSub.unsubscribe();
+    lateSub.unsubscribe();
+  });
+
+  it('errors$ は遅れて購読した側に過去のエラーを再送しない', () => {
+    const controller = createSerialSessionController();
+    const mock = latestMock();
+    const firstError = { message: 'first' } as SerialError;
+    const secondError = { message: 'second' } as SerialError;
+    const first: SerialError[] = [];
+    const late: SerialError[] = [];
+
+    const firstSub = controller.errors$.subscribe((value) => first.push(value));
+    mock.errorsSubject.next(firstError);
+
+    const lateSub = controller.errors$.subscribe((value) => late.push(value));
+    expect(late).toEqual([]);
+
+    mock.errorsSubject.next(secondError);
+    expect(first).toEqual([firstError, secondError]);
+    expect(late).toEqual([secondError]);
+
+    firstSub.unsubscribe();
+    lateSub.unsubscribe();
+  });
+
+  it('state$ は遅れて購読した側に最新値を再送する', () => {
+    const controller = createSerialSessionController();
+    const mock = latestMock();
+    const late: SerialSessionState[] = [];
+
+    const firstSub = controller.state$.subscribe();
+    mock.stateSubject.next({ status: SS.Connecting });
+
+    const lateSub = controller.state$.subscribe((value) => late.push(value));
+    expect(late).toEqual([{ status: SS.Connecting }]);
+
+    firstSub.unsubscribe();
+    lateSub.unsubscribe();
+  });
+
+  it('terminalText$ は遅れて購読した側に最新値を再送する', () => {
+    const controller = createSerialSessionController();
+    const mock = latestMock();
+    const late: string[] = [];
+
+    const firstSub = controller.terminalText$.subscribe();
+    mock.receiveSubject.next('hello');
+
+    const lateSub = controller.terminalText$.subscribe((value) =>
+      late.push(value),
+    );
+    expect(late.at(-1)).toBe('hello');
+
+    firstSub.unsubscribe();
+    lateSub.unsubscribe();
+  });
+
+  it('dispose で dispose を呼ぶ', async () => {
     const controller = createSerialSessionController();
     const mock = latestMock();
 
-    controller.dispose();
+    await controller.dispose();
     expect(mock.dispose).toHaveBeenCalled();
+  });
+
+  it('dispose() は session.dispose() の完了を待つ', async () => {
+    const controller = createSerialSessionController();
+    const mock = latestMock();
+    let resolveDispose: (() => void) | undefined;
+    mock.dispose.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveDispose = resolve;
+        }),
+    );
+
+    let settled = false;
+    const pending = controller.dispose().then(() => {
+      settled = true;
+    });
+
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    expect(mock.dispose).toHaveBeenCalledTimes(1);
+
+    resolveDispose?.();
+    await pending;
+    expect(settled).toBe(true);
+  });
+
+  it('2 回目の dispose() も同じ解放完了を待てる', async () => {
+    const controller = createSerialSessionController();
+    const mock = latestMock();
+    let resolveDispose: (() => void) | undefined;
+    let disposePromise: Promise<void> | undefined;
+    mock.dispose.mockImplementation(() => {
+      disposePromise ??= new Promise<void>((resolve) => {
+        resolveDispose = resolve;
+      });
+      return disposePromise;
+    });
+
+    let firstSettled = false;
+    let secondSettled = false;
+    const first = controller.dispose().then(() => {
+      firstSettled = true;
+    });
+    const second = controller.dispose().then(() => {
+      secondSettled = true;
+    });
+
+    await Promise.resolve();
+    expect(firstSettled).toBe(false);
+    expect(secondSettled).toBe(false);
+
+    resolveDispose?.();
+    await Promise.all([first, second]);
+    expect(firstSettled).toBe(true);
+    expect(secondSettled).toBe(true);
   });
 });

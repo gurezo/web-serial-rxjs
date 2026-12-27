@@ -14,6 +14,7 @@ import {
   from,
   type Observable,
   ReplaySubject,
+  share,
   shareReplay,
   switchMap,
   map,
@@ -33,7 +34,7 @@ export interface SerialSessionController {
   disconnect$(): Observable<void>;
   send$(data: SerialPayload): Observable<void>;
   resetTerminalBuffer(): void;
-  dispose(): void;
+  dispose(): Promise<void>;
 }
 
 export function createSerialSessionController(
@@ -61,7 +62,7 @@ export function createSerialSessionController(
   );
   const receive$ = sessions$.pipe(
     switchMap((session) => session.receive$),
-    shareReplay({ bufferSize: 1, refCount: true }),
+    share(),
   );
   const terminalText$ = combineLatest([sessions$, terminalBufferEpoch$]).pipe(
     switchMap(([session]) => session.terminalText$),
@@ -69,7 +70,7 @@ export function createSerialSessionController(
   );
   const errors$ = sessions$.pipe(
     switchMap((session) => session.errors$),
-    shareReplay({ bufferSize: 1, refCount: true }),
+    share(),
   );
 
   const resetTerminalBuffer = (): void => {
@@ -95,12 +96,13 @@ export function createSerialSessionController(
   const send$ = (data: SerialPayload): Observable<void> =>
     currentSession.send$(data);
 
-  const dispose = (): void => {
-    if (disposed) return;
-    disposed = true;
-    void currentSession.dispose();
-    sessions$.complete();
-    terminalBufferEpoch$.complete();
+  const dispose = (): Promise<void> => {
+    if (!disposed) {
+      disposed = true;
+      sessions$.complete();
+      terminalBufferEpoch$.complete();
+    }
+    return currentSession.dispose();
   };
 
   return {
