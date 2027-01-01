@@ -54,6 +54,7 @@ export const GUIDE_PAGE_PATHS = [
   'binary-receive-design.html',
   'send-timeout-abort-design.html',
   'getports-reconnect-design.html',
+  'signals-async-dispose-design.html',
   'testing.html',
   'concepts.html',
   'troubleshooting.html',
@@ -96,6 +97,7 @@ export const GUIDE_NAV_SECTIONS = {
         'binary-receive-design.html',
         'send-timeout-abort-design.html',
         'getports-reconnect-design.html',
+        'signals-async-dispose-design.html',
       ],
     },
     {
@@ -141,6 +143,7 @@ export const GUIDE_NAV_SECTIONS = {
         'binary-receive-design.html',
         'send-timeout-abort-design.html',
         'getports-reconnect-design.html',
+        'signals-async-dispose-design.html',
       ],
     },
     {

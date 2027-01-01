@@ -120,7 +120,7 @@ session.connect$({
 - `navigator.serial.getPorts()` の呼び出し実装
 - `PORT_NOT_AVAILABLE` の復活
 - Examples / Fake `SerialSession` の変更
-- 制御信号（DTR / RTS）と `[Symbol.asyncDispose]`（[#701](https://github.com/gurezo/web-serial-rxjs/issues/701)）
+- 制御信号（DTR / RTS）と `[Symbol.asyncDispose]`（[#701](https://github.com/gurezo/web-serial-rxjs/issues/701)）— [設計判断](./signals-async-dispose-design.md)
 
 ## 関連ガイド
 

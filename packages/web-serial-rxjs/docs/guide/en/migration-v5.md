@@ -113,7 +113,7 @@ If you keep `dispose$()`, subscribe it. A subscription joins the same teardown a
 - `port.close()` failures do not reject the promise. An unexpected teardown failure rejects with `SerialError`.
 - A second `dispose()`, or a later `dispose$()` subscription, waits for the same in-flight release.
 - During `'connecting'`, if `open()` has started, both `dispose()` and a subscribed `dispose$()` resolve only after that port is released. If `open()` has not started, including while `requestPort()` is pending, they resolve without waiting. The port picker is not dismissed, and a port selected afterward is not opened.
-- `[Symbol.asyncDispose]` is not part of this release.
+- `[Symbol.asyncDispose]` is not part of this release. It remains deferred in v5.x — [design decision](./signals-async-dispose-design.md).
 
 ## Removed deprecated APIs
 

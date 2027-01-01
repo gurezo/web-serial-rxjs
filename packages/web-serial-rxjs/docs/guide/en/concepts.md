@@ -19,6 +19,7 @@ This library is **UTF-8 text–first**. The text path decodes with a streaming `
 | Binary receive | `receiveBytes$` — unframed wire `Uint8Array` chunks taken before decode |
 | Non-UTF-8 charsets (e.g. Shift_JIS) | **Not supported** — decode `receiveBytes$` in the application |
 | Protocol framing (Modbus RTU, COBS, SLIP, custom binary frames) | **Application-side** — frame on `receiveBytes$` or handle outside this library |
+| Control signals (DTR / RTS, etc.) | **Not supported** — deferred in v5.x. [Design decision](./signals-async-dispose-design.md) |
 
 To choose among `receive$`, `lines$`, `terminalText$`, and `receiveBytes$` by use case, see [Choosing receive$ / lines$ / terminalText$ / receiveBytes$](./stream-selection.md).
 
@@ -310,7 +311,7 @@ Closes any active connection, emits `'disposed'` on `state$`, and **completes ev
 
 During `'connecting'`, if `open()` has started, the promise resolves only after that port is released. If `open()` has not started, including while `requestPort()` is pending, it resolves without waiting. The port picker is not dismissed, and a port selected afterward is not opened.
 
-After disposal, `connect$` and `send$` fail with `SerialErrorCode.SESSION_DISPOSED`. `disconnect$` completes immediately. Create a new `SerialSession` instead of reusing a disposed instance (for example when replacing a session after a baud-rate change).
+After disposal, `connect$` and `send$` fail with `SerialErrorCode.SESSION_DISPOSED`. `disconnect$` completes immediately. Create a new `SerialSession` instead of reusing a disposed instance (for example when replacing a session after a baud-rate change). `[Symbol.asyncDispose]` is deferred in v5.x — [design decision](./signals-async-dispose-design.md).
 
 ### `dispose$(): Observable<void>`
 

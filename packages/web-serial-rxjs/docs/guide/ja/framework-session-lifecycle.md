@@ -17,7 +17,7 @@ Parent: [#585](https://github.com/gurezo/web-serial-rxjs/issues/585) · Issue: [
 
 `'connecting'` で `open()` 開始後は、そのポートの解放が終わってから `dispose()` が resolve します。`open()` 前（`requestPort()` 待ちを含む）は待たずに resolve します。ポート選択ダイアログは閉じず、その後に選ばれたポートは開きません。
 
-正式な API 定義は [API の概念 – SerialSession](./concepts.md#serialsession)（`disconnect$` / `dispose` セクション）を参照してください。
+正式な API 定義は [API の概念 – SerialSession](./concepts.md#serialsession)（`disconnect$` / `dispose` セクション）を参照してください。`[Symbol.asyncDispose]` は v5.x では見送りです — [設計判断](./signals-async-dispose-design.md)。
 
 ### disconnect$() を呼ぶタイミング
 

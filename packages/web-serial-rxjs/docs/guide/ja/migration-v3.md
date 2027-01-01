@@ -366,7 +366,7 @@ const isConnected = computed(
 | ライブラリ本番コード | `getCurrentPort()` の呼び出しなし |
 | example アプリ | テスト mock のみ |
 | デバイス識別の代替 | `state$` narrowing 後の `state.portInfo`（canonical） |
-| signals（DTR/RTS 等） | 現時点で代替 API なし（将来の feature addition として検討） |
+| signals（DTR/RTS 等） | 代替 API なし。v5.x では見送り — [設計判断](./signals-async-dispose-design.md) |
 
 ### 旧パターン（削除済み）
 
@@ -391,13 +391,13 @@ session.state$.subscribe((state) => {
 
 ### signals 等の native Web Serial operation
 
-`getSignals()` / `setSignals()` など、raw port 経由でのみ可能だった操作には現時点で `SerialSession` 上の代替 API がありません。必要になった場合は別 Issue で first-class API の追加を検討します。
+`getSignals()` / `setSignals()` など、raw port 経由でのみ可能だった操作には `SerialSession` 上の代替 API がありません。v5.x では制御信号 API を見送ります — [設計判断](./signals-async-dispose-design.md)。
 
 ### 移行チェックリスト
 
 - [ ] `getCurrentPort()` の呼び出しを削除する。
 - [ ] デバイス識別は `state$` を `SerialSessionStatus.Connected` で narrowing し `state.portInfo` を使用する。
-- [ ] signals 等の native operation に依存している場合は、代替 API の追加を Issue で提案する。
+- [ ] signals 等の native operation に依存している場合は、[設計判断](./signals-async-dispose-design.md) を確認する。
 
 ---
 

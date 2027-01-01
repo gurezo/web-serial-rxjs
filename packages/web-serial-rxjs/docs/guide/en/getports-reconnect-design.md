@@ -120,7 +120,7 @@ If the feature is adopted later, keep the current rule that unsubscribing from `
 - Implementing calls to `navigator.serial.getPorts()`
 - Restoring `PORT_NOT_AVAILABLE`
 - Changing Examples or the Fake `SerialSession`
-- Control signals (DTR / RTS) and `[Symbol.asyncDispose]` ([#701](https://github.com/gurezo/web-serial-rxjs/issues/701))
+- Control signals (DTR / RTS) and `[Symbol.asyncDispose]` ([#701](https://github.com/gurezo/web-serial-rxjs/issues/701)) — [design decision](./signals-async-dispose-design.md)
 
 ## Related guides
 
