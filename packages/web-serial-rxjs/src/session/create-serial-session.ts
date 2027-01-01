@@ -67,7 +67,8 @@ import {
  * - `send$` enqueues each payload on an internal FIFO queue so concurrent
  *   subscribers are written to the port in call order. The bytes are fixed
  *   when the Observable is subscribed: strings are UTF-8 encoded through a
- *   shared `TextEncoder`, and `Uint8Array` values are copied.
+ *   shared `TextEncoder`, and `Uint8Array` values are copied. Optional
+ *   `signal` / `timeoutMs` can abort a queued or in-flight write.
  * - `errors$` publishes session-scoped failures: read-pump errors after
  *   `'connected'`, an unexpected stream close while connected, and
  *   `LINE_BUFFER_OVERFLOW`. `connect$` / `send$` / `disconnect$` failures

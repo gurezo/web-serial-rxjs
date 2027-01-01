@@ -147,7 +147,7 @@ flowchart TD
   browser["change browser"]
   err --> check
   check -->|"PORT_OPEN_FAILED / CONNECTION_LOST / READ_FAILED"| fatal
-  check -->|"WRITE_FAILED / LINE_BUFFER_OVERFLOW / PORT_*"| nonFatal
+  check -->|"WRITE_FAILED / WRITE_TIMEOUT / WRITE_ABORTED / LINE_BUFFER_OVERFLOW / PORT_*"| nonFatal
   check -->|"INVALID_*"| thrown
   check -->|BROWSER_NOT_SUPPORTED| browser
   check -->|SESSION_DISPOSED| disposeNew
@@ -166,6 +166,8 @@ flowchart TD
 | `PORT_NOT_OPEN` | non-fatal | yes | `send$` / `disconnect$` の前に `connect$` する | n/a（先に connect） | no |
 | `READ_FAILED` | fatal | yes | ケーブル／デバイス／ドライバを確認して再接続する | yes | 再接続が続けて失敗する場合 |
 | `WRITE_FAILED` | non-fatal | yes | `state$` と `context.cause` を確認し、`'connected'` なら再送可否を判断する | 接続も落ちた場合のみ | no |
+| `WRITE_TIMEOUT` | non-fatal | yes | abort 成功時は `'connected'` のまま。`timeoutMs` を見直すか、フロー制御で止まっていないか確認して再送する | abort 失敗で `'error'` になった場合のみ | no |
+| `WRITE_ABORTED` | non-fatal | yes | 呼び出し側の abort。必要なら再送する。abort 成功時は `'connected'` のまま | abort 失敗で `'error'` になった場合のみ | no |
 | `CONNECTION_LOST` | fatal | yes | ケーブル／デバイスを確認して再接続する | yes | baud 変更や session 放棄時 |
 | `OPERATION_CANCELLED` | non-fatal | yes（手動） | ユーザーが picker を閉じた。`connect$` が error 終了し、`errors$` には出ない。`state$` は `idle`（`error` ではない）。自動 retry しない | yes（ユーザー操作） | no |
 | `LINE_BUFFER_OVERFLOW` | non-fatal | yes | `lineBuffer.maxChars` を上げる、改行を確認する、または `receive$` で扱う。切断不要 | no（不要） | no |

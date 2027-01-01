@@ -182,7 +182,7 @@ session.state$.subscribe((state) => {
 - **`connect$` / `send$` / `disconnect$`** — その購読の `error`。`errors$` には出ません。
 - **`errors$`** — 接続完了後の read pump、予期しない切断、`LINE_BUFFER_OVERFLOW`。
 - **fatal** — read pump の停止やポート teardown を伴う。`state$` が `{ status: 'error', error }` に遷移し、`error` はその `SerialError` と同一インスタンスです。
-- **non-fatal** — セッションは継続します（例: `WRITE_FAILED` は `send$`、`LINE_BUFFER_OVERFLOW` は `errors$`）。
+- **non-fatal** — セッションは継続します（例: `WRITE_FAILED` / `WRITE_TIMEOUT` / `WRITE_ABORTED` は `send$`、`LINE_BUFFER_OVERFLOW` は `errors$`）。
 
 ```typescript
 import { SerialErrorCode } from '@gurezo/web-serial-rxjs';

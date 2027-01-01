@@ -70,7 +70,7 @@ This library is framework-agnostic and can be used with:
 | `connect$()` | **Open** a user-selected port and start the internal read pump. |
 | `disconnect$()` | **Close** the port and stop the pump. The session stays reusable (`idle`). |
 | `dispose()` | **Permanently tear down** the session. Starts immediately and resolves when the port is released: close any active connection, complete all observables, and prevent reuse. Deprecated `dispose$()` runs only when subscribed. |
-| `send$(string \| Uint8Array)` | **Enqueue** outgoing data; writes are **FIFO-ordered** when multiple `send$` run concurrently. |
+| `send$(string \| Uint8Array, options?)` | **Enqueue** outgoing data; writes are **FIFO-ordered** when multiple `send$` run concurrently. Optional `signal` / `timeoutMs` can abort the write. |
 
 **Top-level (not a `SerialSession` member):** `isWebSerialSupported()` — synchronous `boolean` for Web Serial availability before creating a session or calling `connect$`.
 

@@ -14,6 +14,7 @@ The shape of `state$` is unchanged from v4. `SerialError` no longer takes a lega
 - `PORT_NOT_AVAILABLE`, `OPERATION_TIMEOUT`, public `assertNever`, `originalError`, and the legacy `SerialError` cause argument are removed. See [Removed deprecated APIs](#removed-deprecated-apis).
 - `SerialOptions`, `SerialPortInfo`, and `SerialPortFilter` are exported by this package. Compiling the package with `skipLibCheck: false` no longer requires `@types/w3c-web-serial`. See [Web Serial types](#web-serial-types).
 - v5.x adds additive `receiveBytes$`. Existing `receive$` / `lines$` / `terminalText$` keep working. See [Supported data](./concepts.md#supported-data-text--binary--charset).
+- v5.x adds additive `send$(data, { signal?, timeoutMs? })`. Existing `send$(data)` keeps working. See [`send$()` write timeout and abort](./send-timeout-abort-design.md).
 
 ## Error notification
 

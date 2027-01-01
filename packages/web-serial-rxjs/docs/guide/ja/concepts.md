@@ -236,7 +236,10 @@ interface SerialSession {
   readonly terminalText$: Observable<string>;
   readonly lines$: Observable<string>;
 
-  send$(data: string | Uint8Array): Observable<void>;
+  send$(
+    data: string | Uint8Array,
+    options?: { signal?: AbortSignal; timeoutMs?: number },
+  ): Observable<void>;
 }
 ```
 
@@ -341,7 +344,9 @@ dispose 後の `connect$` と `send$` は `SerialErrorCode.SESSION_DISPOSED` で
 
 ### `send$(data: string | Uint8Array): Observable<void>`
 
-ペイロードを送信キューに投入します。送るバイト列は `send$()` を呼んだ時点ではなく、Observable を購読した時点で決まります。文字列はその時点で共有 `TextEncoder` により UTF-8 エンコードされます。`Uint8Array` は購読時にコピーされ、そのバイト列が変換されずに書き込まれます。対応する受信は `receiveBytes$` です。購読後に呼び出し元バッファを書き換えても、キュー待ちの送信内容は変わりません。同じ Observable を複数購読した場合は、購読ごとにスナップショットします。並行する `send$` 呼び出しは内部 FIFO キューで呼び出し順に直列化されます。書き込み失敗は `SerialErrorCode.WRITE_FAILED` の `SerialError` に正規化され、subscriber にだけ流れます。`'connected'` 以外の状態で呼ぶと、`SerialErrorCode.PORT_NOT_OPEN` で即失敗し、この失敗も `errors$` には出ません。**購読により実行されます。**待機中に unsubscribe（`takeUntil` や `timeout` を含む）した送信は書き込まれません。すでに `writer.write()` が始まっている送信は、`next` / `error` / `complete` だけが止まり、書き込みの中断は保証されません。`disconnect$`、`dispose()`、および `'connected'` へ進む `connect$` は、まだ書き込みが始まっていない送信を破棄します。その subscriber は `PORT_NOT_OPEN` で失敗し、この失敗は `errors$` には出ません。実行中の write は中断されず、次の `send$` はその完了を待つため、書き込みは並行しません。詳細は [対応範囲](#対応範囲テキスト--バイナリ--文字コード) を参照してください。書き込みタイムアウトと中断の将来契約は [`send$()` 書き込みタイムアウトと中断 — 設計判断](./send-timeout-abort-design.md)（[#657](https://github.com/gurezo/web-serial-rxjs/issues/657)）を参照してください。現行リリースの `send$` 挙動は変わりません。
+ペイロードを送信キューに投入します。送るバイト列は `send$()` を呼んだ時点ではなく、Observable を購読した時点で決まります。文字列はその時点で共有 `TextEncoder` により UTF-8 エンコードされます。`Uint8Array` は購読時にコピーされ、そのバイト列が変換されずに書き込まれます。対応する受信は `receiveBytes$` です。購読後に呼び出し元バッファを書き換えても、キュー待ちの送信内容は変わりません。同じ Observable を複数購読した場合は、購読ごとにスナップショットします。並行する `send$` 呼び出しは内部 FIFO キューで呼び出し順に直列化されます。書き込み失敗は `SerialErrorCode.WRITE_FAILED` の `SerialError` に正規化され、subscriber にだけ流れます。`'connected'` 以外の状態で呼ぶと、`SerialErrorCode.PORT_NOT_OPEN` で即失敗し、この失敗も `errors$` には出ません。**購読により実行されます。**待機中に unsubscribe（`takeUntil` や `timeout` を含む）した送信は書き込まれません。すでに `writer.write()` が始まっている送信は、`next` / `error` / `complete` だけが止まり、書き込みの中断は保証されません。`disconnect$`、`dispose()`、および `'connected'` へ進む `connect$` は、まだ書き込みが始まっていない送信を破棄します。その subscriber は `PORT_NOT_OPEN` で失敗し、この失敗は `errors$` には出ません。実行中の write は中断されず、次の `send$` はその完了を待つため、書き込みは並行しません。詳細は [対応範囲](#対応範囲テキスト--バイナリ--文字コード) を参照してください。
+
+任意の第 2 引数 `{ signal?, timeoutMs? }` は購読時点から効きます。キュー待ちで timeout / abort した送信は書き込みを始めず、その subscriber だけが `WRITE_TIMEOUT` / `WRITE_ABORTED` で失敗し、後続は FIFO のまま進みます。実行中なら `writer.abort()` を呼び、後続は abort の settle を待ちます。abort 成功時は `'connected'` のままです。abort 失敗時だけ fatal teardown になります。デフォルトのタイムアウトはありません。詳細は [`send$()` 書き込みタイムアウトと中断 — 設計判断](./send-timeout-abort-design.md)（[#657](https://github.com/gurezo/web-serial-rxjs/issues/657)、実装 [#699](https://github.com/gurezo/web-serial-rxjs/issues/699)）を参照してください。
 
 ## SerialError / SerialErrorCode
 
@@ -390,6 +395,8 @@ try {
 | `PORT_NOT_OPEN`          | 許可されない状態で `send$` または `disconnect$` を呼んだ           |
 | `READ_FAILED`            | 内部 read pump でエラーが発生                                      |
 | `WRITE_FAILED`           | `port.writable.getWriter().write()` が reject                      |
+| `WRITE_TIMEOUT`          | `send$` の `timeoutMs` 超過、または不正な `timeoutMs`（購読時）     |
+| `WRITE_ABORTED`          | `send$` の `signal` abort、またはすでに abort 済みの `signal`     |
 | `CONNECTION_LOST`        | `port.close()` 失敗、接続中の切断、または open 後 connected 前に `readable` が無い |
 | `INVALID_FILTER_OPTIONS` | `filters` に不正な値が含まれる（セッション生成時）                 | `ValidationErrorContext` |
 | `INVALID_TERMINAL_BUFFER_OPTIONS` | `terminalBuffer.maxLines` または `terminalBuffer.maxChars` が範囲外（セッション生成時） | `ValidationErrorContext` |

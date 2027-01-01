@@ -39,14 +39,7 @@ Generated API docs and the conceptual notes used while adopting the library.
 | **[English TypeDoc API Reference](modules.html)** | Exhaustive public API types, parameters, and return values |
 | **[API concepts and design notes](./concepts.md)** | Options, error codes, type tables, swappable `SerialSession` contract, [supported data](./concepts.md#supported-data-text--binary--charset) |
 | **[Binary receive API — design decision](./binary-receive-design.md)** | Design record for additive `receiveBytes$` |
-
-## Design notes (unimplemented)
-
-These pages record design decisions for features that are **not implemented** in the current release. They are not user-facing Reference pages.
-
-| Document | Use it for |
-| --- | --- |
-| **[`send$()` write timeout and abort — design decision](./send-timeout-abort-design.md)** | Write, queue, and port contract after timeout / abort; implementation is a separate PR |
+| **[`send$()` write timeout and abort — design decision](./send-timeout-abort-design.md)** | Write, queue, and port contract after timeout / abort |
 
 ## Project
 

@@ -147,7 +147,7 @@ flowchart TD
   browser["change browser"]
   err --> check
   check -->|"PORT_OPEN_FAILED / CONNECTION_LOST / READ_FAILED"| fatal
-  check -->|"WRITE_FAILED / LINE_BUFFER_OVERFLOW / PORT_*"| nonFatal
+  check -->|"WRITE_FAILED / WRITE_TIMEOUT / WRITE_ABORTED / LINE_BUFFER_OVERFLOW / PORT_*"| nonFatal
   check -->|"INVALID_*"| thrown
   check -->|BROWSER_NOT_SUPPORTED| browser
   check -->|SESSION_DISPOSED| disposeNew
@@ -166,6 +166,8 @@ flowchart TD
 | `PORT_NOT_OPEN` | non-fatal | yes | Call `connect$` before `send$` / `disconnect$`. | n/a (connect first) | no |
 | `READ_FAILED` | fatal | yes | Check cable / device / drivers, then reconnect. | yes | if reconnect keeps failing |
 | `WRITE_FAILED` | non-fatal | yes | Inspect `state$` and `context.cause`; resend if still `'connected'`. | only if connection also drops | no |
+| `WRITE_TIMEOUT` | non-fatal | yes | After a successful abort the session stays `'connected'`. Raise `timeoutMs` or check flow control, then resend if needed. | only if abort failed and `state$` is `'error'` | no |
+| `WRITE_ABORTED` | non-fatal | yes | Caller-requested abort. Resend only if the payload should still be written. Abort success leaves `'connected'`. | only if abort failed and `state$` is `'error'` | no |
 | `CONNECTION_LOST` | fatal | yes | Check cable / device, then reconnect. | yes | if you change baud rate or abandon session |
 | `OPERATION_CANCELLED` | non-fatal | yes (manual) | User closed the picker. `connect$` errors and `errors$` stays silent. `state$` returns to `idle` (not `error`). Do not auto-retry. | yes (user gesture) | no |
 | `LINE_BUFFER_OVERFLOW` | non-fatal | yes | Raise `lineBuffer.maxChars`, ensure device line endings, or parse on `receive$`. Session stays connected. | no (not needed) | no |

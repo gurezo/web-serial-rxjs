@@ -1,27 +1,27 @@
 # `send$()` write timeout and abort — design decision
 
-This page records the **contract** for `send$()` write timeouts and aborts. It does **not** add a public API in the current release. Implementation and the hung-write tests (A-9) belong in a **separate issue and a separate PR**.
+This page records the **contract** for `send$()` write timeouts and aborts. The public API is implemented in [#699](https://github.com/gurezo/web-serial-rxjs/issues/699).
 
-Issue: [#657](https://github.com/gurezo/web-serial-rxjs/issues/657) · Related: [#633](https://github.com/gurezo/web-serial-rxjs/issues/633) (error notification contract) · [Timeout, cancel, and retry](./timeout-cancel-retry.md) · [API concepts – `send$`](./concepts.md#senddata-string--uint8array-observablevoid)
+Issue: [#657](https://github.com/gurezo/web-serial-rxjs/issues/657) · Implementation: [#699](https://github.com/gurezo/web-serial-rxjs/issues/699) · Related: [#633](https://github.com/gurezo/web-serial-rxjs/issues/633) (error notification contract) · [Timeout, cancel, and retry](./timeout-cancel-retry.md) · [API concepts – `send$`](./concepts.md#senddata-string--uint8array-observablevoid)
 
-## Recommendation (current)
+## Recommendation
 
-**Settle the write, queue, and port states after timeout / abort as the contract below. Do not implement the public API on this page.**
+**Settle the write, queue, and port states after timeout / abort as the contract below. Ship the public API as an additive opt-in.**
 
 | Decision | Status |
 | --- | --- |
 | Current `send$` contract (unsubscribe does not stop an in-flight write) | **Keep** |
 | Abort an in-flight write with RxJS `timeout` / `takeUntil` alone | **No** |
 | Add `timeoutMs` only, without stopping the write | **Rejected** |
-| Future public shape | Additive opt-in: `send$(data, { signal?, timeoutMs? })` |
+| Public shape | Additive opt-in: `send$(data, { signal?, timeoutMs? })` |
 | Port after timeout / abort | Stay `'connected'` when abort succeeds; fatal teardown only when abort fails |
-| Implementation | Separate issue + separate PR from this design note, with A-9 tests |
+| Implementation | [#699](https://github.com/gurezo/web-serial-rxjs/issues/699), with A-9 tests |
 
-## Current behavior
+## Behavior that stays the same
 
-Current `send$` behaves as follows. The contract on this page does **not** replace that behavior. Until a later implementation ships `signal` / `timeoutMs`, the public API and runtime stay unchanged.
+The following stays true for `send$(data)` when the second argument is omitted:
 
-- `writeToPort` waits on `writer.write()` with no deadline
+- `send$(data)` without options still waits on `writer.write()` with no deadline
 - Concurrent `send$` calls are serialised in call order by an internal FIFO queue
 - Unsubscribing while a send is still queued (including via `takeUntil` or RxJS `timeout`) skips that write
 - Unsubscribing after `writer.write()` has started stops only `next` / `error` / `complete` for that subscriber; the in-flight write is not aborted
@@ -29,7 +29,7 @@ Current `send$` behaves as follows. The contract on this page does **not** repla
 - `disconnect$`, `dispose()`, and a `connect$` that is about to become `'connected'` drop sends that have not started. The in-flight write is not aborted
 - Write failures are delivered as `WRITE_FAILED` to the `send$` subscriber only. They are not emitted on `errors$`. `state$` is unchanged (non-fatal)
 
-If hardware flow control (RTS/CTS) stalls the peer, `writer.write()` may never settle and the whole queue can stall. The current API has no way to bound that wait and stop the write itself.
+If hardware flow control (RTS/CTS) stalls the peer, `writer.write()` may never settle and the whole queue can stall. Use `send$` `signal` / `timeoutMs` to release that write.
 
 Web Serial has no write timeout. `writable.abort()` discards transmit buffers and closes that writable stream. The port itself can remain open. Reading `port.writable` again after abort can create a new stream.
 
@@ -45,9 +45,7 @@ Web Serial has no write timeout. `writable.abort()` discards transmit buffers an
 
 ## Settled contract
 
-An implementation PR follows this contract. Current `send$(data)` stays unchanged until that future API ships.
-
-### Public API (implementation is a separate PR)
+### Public API
 
 ```typescript
 session.send$(data, {
@@ -58,8 +56,10 @@ session.send$(data, {
 
 - The second argument is optional. Existing `send$(data)` stays compatible
 - There is no default timeout (opt-in)
-- `timeoutMs` and `signal` apply both while queued and while the write is in flight
-- Handling of an already-aborted `signal`, or an invalid `timeoutMs`, is left to input validation in the implementation PR. This page requires that such a send fail at subscribe time and not start a write
+- `timeoutMs` is measured from subscribe time and applies both while queued and while the write is in flight
+- `signal` applies both while queued and while the write is in flight
+- An already-aborted `signal` fails at subscribe time with `WRITE_ABORTED` and does not start a write
+- An invalid `timeoutMs` (non-finite, `<= 0`, or not a number) fails at subscribe time with `WRITE_TIMEOUT` and does not start a write
 - RxJS unsubscribe / `timeout` / `takeUntil` keep the current rule: an in-flight write is not aborted
 
 ### State after timeout / abort
@@ -96,7 +96,7 @@ flowchart TD
 ### Errors
 
 - Do not restore the removed `OPERATION_TIMEOUT` code
-- Additive candidates at implementation time: `WRITE_TIMEOUT` (`timeoutMs`) and `WRITE_ABORTED` (`signal`)
+- Use `WRITE_TIMEOUT` (`timeoutMs`) and `WRITE_ABORTED` (`signal`)
 - Both are non-fatal when abort succeeds. Deliver them only to the `send$` subscriber, not on `errors$` ([#633](https://github.com/gurezo/web-serial-rxjs/issues/633))
 - Use the existing fatal path (`state$` `'error'`, and `errors$` when required) only when teardown becomes fatal
 - Keep `OPERATION_CANCELLED` reserved for port-picker cancellation
@@ -106,28 +106,23 @@ flowchart TD
 Unsubscription and actually stopping the write are different.
 
 - `unsubscribe()`, `takeUntil`, and RxJS `timeout` stop the subscription. A queued send is not written. An in-flight send stops notifications only; `writer.write()` continues
-- A future `send$(data, { signal, timeoutMs })` fails the subscriber without starting a queued write, and calls `writer.abort()` to stop an in-flight write
+- `send$(data, { signal, timeoutMs })` fails the subscriber without starting a queued write, and calls `writer.abort()` to stop an in-flight write
 
-If the app only needs to stop waiting, current RxJS `timeout` is enough. If a write stalled by hardware flow control must be released so later queue items can proceed, use `signal` / `timeoutMs` after they are implemented.
+If the app only needs to stop waiting, RxJS `timeout` is enough. If a write stalled by hardware flow control must be released so later queue items can proceed, use `signal` / `timeoutMs`.
 
-## Acceptance criteria if implemented
+## Acceptance criteria
 
-An implementation PR must at least:
+The implementation:
 
-- Match this public shape, queue, port, and error contract in docs and tests
-- **A-9:** test the case where `writer.write()` never settles. After timeout / abort, that subscriber, later queue items, `state$`, and the port must follow this page
-- After a successful abort, keep the session `'connected'` and let the next `send$` proceed
-- On abort failure, perform fatal teardown
-- Keep the current rule that unsubscribe does not abort an in-flight write
-- Keep Fake `SerialSession` and example `send$` compatibility (the second argument is optional)
-
-This design page alone is not approval to merge API code.
+- Matches this public shape, queue, port, and error contract in docs and tests
+- **A-9:** tests the case where `writer.write()` never settles. After timeout / abort, that subscriber, later queue items, `state$`, and the port follow this page
+- After a successful abort, keeps the session `'connected'` and lets the next `send$` proceed
+- On abort failure, performs fatal teardown
+- Keeps the current rule that unsubscribe does not abort an in-flight write
+- Keeps Fake `SerialSession` and example `send$` compatibility (the second argument is optional)
 
 ## Out of scope
 
-- Adding the `send$` second argument, `writer.abort()`, or queue changes in this documentation change
-- Adding `WRITE_TIMEOUT` / `WRITE_ABORTED`
-- Adding A-9 tests
 - Aborting an in-flight write from `disconnect$` / `dispose()`
 - Core auto-retry or auto-resend
 - API changes to examples / Fake `SerialSession`
@@ -135,7 +130,7 @@ This design page alone is not approval to merge API code.
 ## Related guides
 
 - [Timeout, cancel, and retry](./timeout-cancel-retry.md) — RxJS wait bounds; in-flight writes are not aborted
-- [API concepts – `send$`](./concepts.md#senddata-string--uint8array-observablevoid) — current send contract
+- [API concepts – `send$`](./concepts.md#senddata-string--uint8array-observablevoid) — send contract
 - [Request / Response](./request-response.md) — distinguish response-wait timeout from send failure
 - [Migrating to v5](./migration-v5.md) — error notification contract and removed `OPERATION_TIMEOUT`
 - [Troubleshooting – Error Recovery Matrix](./troubleshooting.md#error-recovery-matrix) — recommended actions after failure

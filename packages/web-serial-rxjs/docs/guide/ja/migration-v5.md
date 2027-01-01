@@ -14,6 +14,7 @@
 - `PORT_NOT_AVAILABLE`、`OPERATION_TIMEOUT`、公開 `assertNever`、`originalError`、`SerialError` の旧 cause 引数は削除しました。[削除した deprecated API](#削除した-deprecated-api) を参照してください。
 - `SerialOptions`、`SerialPortInfo`、`SerialPortFilter` はこのパッケージが export します。`skipLibCheck: false` でこのパッケージをコンパイルするのに `@types/w3c-web-serial` は不要です。[Web Serial の型](#web-serial-の型) を参照してください。
 - v5.x では加算的な `receiveBytes$` を追加しました。既存の `receive$` / `lines$` / `terminalText$` はそのまま使えます。詳細は [対応範囲](./concepts.md#対応範囲テキスト--バイナリ--文字コード) を参照してください。
+- v5.x では加算的な `send$(data, { signal?, timeoutMs? })` を追加しました。既存の `send$(data)` はそのまま使えます。詳細は [`send$()` 書き込みタイムアウトと中断](./send-timeout-abort-design.md) を参照してください。
 
 ## エラー通知
 

@@ -182,7 +182,7 @@ Each failure is delivered on one channel.
 - **`connect$` / `send$` / `disconnect$`** — that subscription's `error`. Not emitted on `errors$`.
 - **`errors$`** — read-pump errors after connect, unexpected disconnect, and `LINE_BUFFER_OVERFLOW`.
 - **fatal** — stops the read pump and tears down the port. `state$` becomes `{ status: 'error', error }` with that same `SerialError`.
-- **non-fatal** — the session continues (`WRITE_FAILED` on `send$`, `LINE_BUFFER_OVERFLOW` on `errors$`).
+- **non-fatal** — the session continues (`WRITE_FAILED` / `WRITE_TIMEOUT` / `WRITE_ABORTED` on `send$`, `LINE_BUFFER_OVERFLOW` on `errors$`).
 
 ```typescript
 import { SerialErrorCode } from '@gurezo/web-serial-rxjs';
