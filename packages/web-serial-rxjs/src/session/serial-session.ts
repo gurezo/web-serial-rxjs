@@ -16,9 +16,9 @@ import type { SerialSessionState } from './serial-session-state';
  *
  * The session is intentionally slim so that apps (Angular, Vue, React, etc.)
  * can drive their UI from `state$` (canonical lifecycle state) + `errors$`
- * (session-scoped errors) + `receive$` + `terminalText$` + `lines$` and never
- * have to rebuild BehaviorSubjects, manage a read loop, or serialize writes
- * themselves.
+ * (session-scoped errors) + `receive$` + `receiveBytes$` + `terminalText$` +
+ * `lines$` and never have to rebuild BehaviorSubjects, manage a read loop, or
+ * serialize writes themselves.
  *
  * All imperative Web Serial work (open / read loop / write / close) is
  * encapsulated by the implementation. Streams stay Observables. One-shot
@@ -74,8 +74,8 @@ export interface SerialSession {
    * this subscriber and are not mirrored on {@link errors$}. A fatal open
    * or startup failure still moves `state$` to `'error'` with that same
    * {@link SerialError}. A picker cancel returns `state$` to `'idle'`.
-   * Subscribing to `receive$` before calling `connect$` is safe: emissions
-   * simply start after the pump is active. Unsubscribing during
+   * Subscribing to `receive$` or `receiveBytes$` before calling `connect$`
+   * is safe: emissions simply start after the pump is active. Unsubscribing during
    * `'connecting'` abandons that attempt. A port the abandoned attempt
    * already opened is closed, and a later `connect$()` does not share its
    * `requestPort` or `open`.
@@ -227,6 +227,34 @@ export interface SerialSession {
    * @see {@link https://github.com/gurezo/web-serial-rxjs/issues/273 | Issue #273}
    */
   readonly receive$: Observable<string>;
+
+  /**
+   * Incoming wire bytes from the serial port, before UTF-8 decoding.
+   *
+   * The stream is driven by the same read pump as {@link receive$}. Each
+   * emission is a copy of a non-empty `ReadableStream` read, taken
+   * **before** the streaming `TextDecoder` runs. Invalid UTF-8 and
+   * arbitrary octets therefore arrive unchanged. Multi-byte characters
+   * that straddle chunk boundaries still emit their raw bytes on this
+   * stream even when {@link receive$} has nothing to emit yet.
+   *
+   * It is **hot** and **not** subscription-lazy: the pump multicasts
+   * regardless of whether a consumer is currently subscribed, and there
+   * is **no replay**. Late subscribers miss past chunks, matching
+   * {@link receive$}. Chunk boundaries follow the browser / OS read size
+   * and are **not** protocol frames. Length prefixes, CRC, COBS, SLIP,
+   * and similar framing stay in application code.
+   *
+   * This stream is additive and opt-in. Text applications can keep using
+   * {@link receive$}, {@link lines$}, and {@link terminalText$}. Do **not**
+   * recover wire bytes with `new TextEncoder().encode(chunk)` on
+   * {@link receive$} values: that round-trip is lossy for invalid UTF-8
+   * and binary protocols.
+   *
+   * @see {@link https://github.com/gurezo/web-serial-rxjs/issues/698 | Issue #698}
+   * @see {@link https://github.com/gurezo/web-serial-rxjs/issues/635 | Issue #635}
+   */
+  readonly receiveBytes$: Observable<Uint8Array>;
 
   /**
    * Terminal-display oriented cumulative text derived from {@link receive$}.

@@ -25,7 +25,7 @@ import {
  *
  * This release wires the internal read pump (#202) and the internal send
  * queue (#203) into the session so that `connect$`, `disconnect$`,
- * `receive$`, and `send$` all operate end-to-end. Error handling is
+ * `receive$`, `receiveBytes$`, and `send$` all operate end-to-end. Error handling is
  * centralised through a single `reportError` helper (#204, #633) so every
  * failure path normalises through {@link normalizeSerialError}. Operation
  * failures stay on the calling Observable. Session-scoped failures are
@@ -53,6 +53,9 @@ import {
  *   **not** subscription-lazy - the pump is started by `connect$` and
  *   decoded text is multicast to all subscribers; late subscribers see only
  *   new data.
+ * - `receiveBytes$` emits a copy of each non-empty wire chunk **before**
+ *   UTF-8 decoding. It is hot, has no replay, and does not frame protocol
+ *   messages. Late subscribers miss past chunks, matching `receive$`.
  * - `lines$` emits the same decoded stream split into line-terminated
  *   segments (`\n`, `\r\n`); a trailing line without a terminator is
  *   buffered. It is also not subscription-lazy relative to the pump.
@@ -141,7 +144,7 @@ export function createSerialSession(
     whenFatalTeardownSettled,
   });
 
-  const { receive$, lines$ } = receivePipeline;
+  const { receive$, receiveBytes$, lines$ } = receivePipeline;
   const errors$ = errorsSubject.asObservable();
   const terminalText$ = createTerminalBuffer(
     receive$,
@@ -189,6 +192,7 @@ export function createSerialSession(
     state$: controller.state$,
     errors$,
     receive$,
+    receiveBytes$,
     terminalText$,
     lines$,
   } satisfies SerialSession;
