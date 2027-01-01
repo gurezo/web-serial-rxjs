@@ -101,6 +101,16 @@ describe('createFakeSerialSession (Issue #537)', () => {
     expect(fake.sent).toEqual(['AT\r\n']);
   });
 
+  it('keeps send$ compatible when optional timeout options are passed', async () => {
+    const fake = createFakeSerialSession();
+
+    await firstValueFrom(
+      fake.session.send$('AT\r\n', { timeoutMs: 1000 }),
+    );
+
+    expect(fake.sent).toEqual(['AT\r\n']);
+  });
+
   it('reproduces send failure via failNextSend', async () => {
     const fake = createFakeSerialSession();
     const custom = new SerialError(
