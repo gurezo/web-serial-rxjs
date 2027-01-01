@@ -1,21 +1,21 @@
 # Binary receive API — design decision
 
-This page records the **design decision** for a v5.x binary receive API (`receiveBytes$`). It does **not** ship a public `Uint8Array` receive stream in the current release. Implementation, plus tests that bytes arrive without loss or mutation and that text streams do not regress, belongs in a **separate issue and separate PR**.
+This page records the **design decision** for a v5.x binary receive API (`receiveBytes$`). Implementation is [#698](https://github.com/gurezo/web-serial-rxjs/issues/698). For usage, see [Supported data](./concepts.md#supported-data-text--binary--charset) and [stream selection](./stream-selection.md).
 
-Parent: [#555](https://github.com/gurezo/web-serial-rxjs/issues/555) · Issue: [#635](https://github.com/gurezo/web-serial-rxjs/issues/635) · Prior design: [#545](https://github.com/gurezo/web-serial-rxjs/issues/545) · Related: [Supported data](./concepts.md#supported-data-text--binary--charset) · [Choosing receive$ / lines$ / terminalText$](./stream-selection.md) · [v1 → v2 Migration](./migration-v2.md)
+Parent: [#555](https://github.com/gurezo/web-serial-rxjs/issues/555) · Issue: [#635](https://github.com/gurezo/web-serial-rxjs/issues/635) · Implementation: [#698](https://github.com/gurezo/web-serial-rxjs/issues/698) · Prior design: [#545](https://github.com/gurezo/web-serial-rxjs/issues/545) · Related: [Supported data](./concepts.md#supported-data-text--binary--charset) · [stream selection](./stream-selection.md) · [v1 → v2 Migration](./migration-v2.md)
 
 ## Recommendation (current)
 
-**For v5.x, keep `receive$: Observable<string>` and add `receiveBytes$: Observable<Uint8Array>` as an additive stream. This page does not implement the public API.**
+**For v5.x, keep `receive$: Observable<string>` and add `receiveBytes$: Observable<Uint8Array>` as an additive stream.**
 
 | Decision | Status |
 | --- | --- |
 | Preferred public shape | Additive `receiveBytes$: Observable<Uint8Array>`. Leave `receive$` / `lines$` / `terminalText$` unchanged |
-| Add binary receive to the public API in the current release | **No** (implementation is a separate PR) |
+| Add binary receive to the public API | **Done** ([#698](https://github.com/gurezo/web-serial-rxjs/issues/698)) |
 | Change the type of `receive$`, or rebuild every feature on bytes | **On hold** until concrete usage requirements appear |
 | Full integration into a SessionCore class | **Rejected** |
 | Document current limits clearly | Done ([Supported data](./concepts.md#supported-data-text--binary--charset), [#540](https://github.com/gurezo/web-serial-rxjs/issues/540)) |
-| Implementation | Separate issue + separate PR from this design note. Bytes must arrive without loss or mutation, with regression tests for the text streams |
+| Implementation | [#698](https://github.com/gurezo/web-serial-rxjs/issues/698). Bytes arrive without loss or mutation, with regression tests for the text streams |
 
 The prior design [#545](https://github.com/gurezo/web-serial-rxjs/issues/545) recorded a deferral until concrete demand was confirmed. v5.x [#635](https://github.com/gurezo/web-serial-rxjs/issues/635) adopts that preferred shape (additive `receiveBytes$`) and separates it from a `receive$` type change and from SessionCore integration.
 
@@ -23,14 +23,14 @@ This still matches parent [#555](https://github.com/gurezo/web-serial-rxjs/issue
 
 ## Usage requirements
 
-Before an implementation PR, the target protocols and required API are organized as follows.
+The target protocols and required API are organized as follows.
 
 | Need | What is required | Current API |
 | --- | --- | --- |
 | Newline / prompt text protocols, shells, logs | `lines$` / `receive$` / `terminalText$` | Sufficient |
 | Custom **text** framing on decoder chunks | Compose RxJS on `receive$` | Sufficient |
-| Preserve arbitrary octets or invalid UTF-8 | Wire bytes **before** `TextDecoder` | Current pump cannot provide this. Invalid UTF-8 is replaced with U+FFFD |
-| Modbus RTU, COBS, SLIP, custom **binary** frames | Unframed `Uint8Array` chunks. Framing stays in the application | Binary receive is unsupported. Protocol implementations are out of core |
+| Preserve arbitrary octets or invalid UTF-8 | Wire bytes **before** `TextDecoder` | `receiveBytes$`. On `receive$`, invalid UTF-8 is replaced with U+FFFD |
+| Modbus RTU, COBS, SLIP, custom **binary** frames | Unframed `Uint8Array` chunks. Framing stays in the application | `receiveBytes$`. Protocol implementations stay out of core |
 | Non-UTF-8 charsets (e.g. Shift_JIS) | Wire bytes plus application-side decoding | **Not supported**. Bytes-first would still need app decoding |
 
 Required public API:
@@ -45,16 +45,16 @@ readonly receiveBytes$: Observable<Uint8Array>;
 
 Re-encoding decoded text (`new TextEncoder().encode(chunk)`) does **not** recover original wire bytes. It is lossy for invalid UTF-8 and binary protocols. Do not treat it as a substitute for `receiveBytes$`.
 
-## Current behavior
+## Behavior after implementation
 
-The library is **UTF-8 text–first**. Public API and runtime behavior stay unchanged until an implementation PR lands.
+The library is **UTF-8 text–first**.
 
-- The internal read pump reads `port.readable` (`ReadableStream<Uint8Array>`), then immediately decodes with a streaming `TextDecoder` (UTF-8, `fatal: false`, `stream: true`).
+- The internal read pump reads `port.readable` (`ReadableStream<Uint8Array>`), copies those bytes onto `receiveBytes$`, then decodes with a streaming `TextDecoder` (UTF-8, `fatal: false`, `stream: true`).
 - `receive$`, `lines$`, and `terminalText$` are all `Observable<string>` derived from those decoded chunks.
-- **Binary send** via `send$(Uint8Array)` is supported; **binary receive** is not. Send and receive are asymmetric for binary payloads.
+- **Binary send** via `send$(Uint8Array)` and **binary receive** via `receiveBytes$` are both supported.
 - In docs and JSDoc, **“raw” on `receive$` means unframed decoded text chunks**, not wire bytes.
 
-There is no public encoding option and no public byte stream today. Binary receive is documented as out of scope in the README, so this is a new feature for v5.x.
+There is no public encoding option. Non-UTF-8 charsets and protocol framing stay in the application.
 
 ## Rejected and held alternatives
 
@@ -76,7 +76,7 @@ The additive approach does not remove or redefine `receive$` / `lines$` / `termi
 flowchart LR
   portReadable["port.readable Uint8Array"]
   readPump["read pump"]
-  bytesFanout["future: receiveBytes$"]
+  bytesFanout["receiveBytes$"]
   decoder["TextDecoder UTF-8"]
   textStreams["receive$ / lines$ / terminalText$"]
   portReadable --> readPump
@@ -108,7 +108,7 @@ Web Serial delivers `Uint8Array` chunks sized by the browser / OS, **not** by ap
 
 - One logical frame may span many reads.
 - One read may contain multiple frames or partial frames.
-- A future `receiveBytes$` would still emit **unframed byte chunks**. Framing (length prefixes, CRC, COBS, etc.) remains application responsibility — same rule as “do not depend on chunk boundaries” for `receive$` ([stream selection](./stream-selection.md#do-not-depend-on-chunk-boundaries)).
+- `receiveBytes$` still emits **unframed byte chunks**. Framing (length prefixes, CRC, COBS, etc.) remains application responsibility — same rule as “do not depend on chunk boundaries” for `receive$` ([stream selection](./stream-selection.md#do-not-depend-on-chunk-boundaries)).
 
 ### Fan-out from one read loop
 
@@ -134,38 +134,35 @@ A byte stream would inherit the same tension:
 | `receive$` | Unframed UTF-8 **decoded** chunks |
 | `lines$` | Newline-framed strings from the text pipeline |
 | `terminalText$` | Display-oriented fold of `receive$` |
-| `receiveBytes$` (planned for v5.x) | Unframed **wire** `Uint8Array` chunks — parallel opt-in, **not** a replacement |
+| `receiveBytes$` | Unframed **wire** `Uint8Array` chunks — parallel opt-in, **not** a replacement |
 
 Do **not** replace or redefine `receive$` as bytes. Keep text streams stable; any byte API must be additive.
 
 ## Additive sketch
-
-Illustrative only — **not implemented**:
 
 ```typescript
 interface SerialSession {
   readonly receive$: Observable<string>;
   readonly lines$: Observable<string>;
   readonly terminalText$: Observable<string>;
-  /** Hypothetical — not in this release */
   readonly receiveBytes$: Observable<Uint8Array>;
 }
 ```
 
-Design constraints for a future implementation PR:
+Implementation constraints:
 
 - **Additive / opt-in:** existing apps keep working without subscribing to bytes.
 - **Not breaking:** no removal or semantic change of `receive$` / `lines$` / `terminalText$`.
 - **Decode order:** bytes fan-out before `TextDecoder`.
 - **No protocol helpers** in core (Modbus / COBS / SLIP stay out of scope — parent [#555](https://github.com/gurezo/web-serial-rxjs/issues/555)).
 - **No full SessionCore integration.**
-- **Separate PR** with tests; this design page alone is not an approval to merge API code.
+- Implementation is [#698](https://github.com/gurezo/web-serial-rxjs/issues/698).
 
-Optional later refinements (also outside the first implementation PR): session option to disable text decoding when only bytes are needed; explicit buffer limits. None of these are required for the first additive `receiveBytes$`.
+Optional later refinements (outside the first implementation): session option to disable text decoding when only bytes are needed; explicit buffer limits.
 
 ## Compatibility with v1 `client.bytes$`
 
-v1 exposed `client.bytes$`. v2+ removed it; there is still no binary receive API. See [Migrating to v2](./migration-v2.md).
+v1 exposed `client.bytes$`. v2+ removed it. The v5.x replacement is `receiveBytes$`. See [Migrating to v2](./migration-v2.md).
 
 | Approach | Verdict |
 | --- | --- |
@@ -173,7 +170,7 @@ v1 exposed `client.bytes$`. v2+ removed it; there is still no binary receive API
 | `TextEncoder.encode` on `receive$` chunks | **Rejected** — does not restore wire bytes |
 | Additive `receiveBytes$` | Adopted v5.x shape; not a silent revive of v1 semantics without design |
 
-If a byte API ships later, migration notes should point here and to `migration-v2.md`, and must not claim lossless round-trip from decoded strings.
+Migration notes point here and to `migration-v2.md`, and do not claim lossless round-trip from decoded strings.
 
 ## Go / no-go checklist
 
@@ -190,7 +187,7 @@ Use this table when opening an implementation PR.
 | Additive API possible without breaking change | **Yes** |
 | Need to change `receive$` or rebuild every feature on bytes | **No — on hold** |
 | Need full SessionCore integration | **No — rejected** |
-| This page alone is enough to merge implementation | **No — implementation is a separate PR** |
+| This page alone is enough to merge implementation | **No — implementation is [#698](https://github.com/gurezo/web-serial-rxjs/issues/698)** |
 
 ### Go (implementation PR)
 
@@ -211,7 +208,6 @@ All of the following should be true before implementation proceeds:
 
 ## Out of scope
 
-- Implementing `receiveBytes$` in this documentation change
 - Modbus RTU / COBS / SLIP / device-specific APIs
 - Polyfills for browsers without Web Serial
 - Claiming unverified hardware as supported
@@ -219,7 +215,7 @@ All of the following should be true before implementation proceeds:
 ## Related guides
 
 - [Supported data (concepts)](./concepts.md#supported-data-text--binary--charset) — current support table
-- [Choosing receive$ / lines$ / terminalText$](./stream-selection.md) — text stream selection
+- [Choosing receive$ / lines$ / terminalText$ / receiveBytes$](./stream-selection.md) — receive stream selection
 - [Communication pattern Recipes](./recipes.md) — pattern index
 - [v1 → v2 Migration](./migration-v2.md) — `client.bytes$` removal
 - [Browser support and support policy](./browser-support.md) — API availability vs project support

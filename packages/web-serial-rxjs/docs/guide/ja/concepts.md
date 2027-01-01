@@ -7,7 +7,7 @@
 
 ## 対応範囲（テキスト / バイナリ / 文字コード）
 
-本ライブラリは **UTF-8 テキスト中心**です。内部の read pump は常にストリーミング `TextDecoder`（UTF-8、`fatal: false`、`stream: true`）でデコードします。公開のエンコーディングオプションはありません。
+本ライブラリは **UTF-8 テキスト中心**です。テキスト経路はストリーミング `TextDecoder`（UTF-8、`fatal: false`、`stream: true`）でデコードします。公開のエンコーディングオプションはありません。ワイヤバイトが必要なときは加算的な `receiveBytes$` を使います。
 
 | 項目 | 現在の対応 |
 | --- | --- |
@@ -16,32 +16,33 @@
 | 改行区切りの文字列受信 | `lines$` |
 | `\r` を含むターミナル表示 | `receive$` / `terminalText$` |
 | バイナリ送信 | `send$(Uint8Array)` — 購読時のバイト列を変換せず送信 |
-| バイナリ受信 | **非対応** — `receiveBytes$` や生 `Uint8Array` 受信ストリームなし |
-| UTF-8 以外の文字コード（例: Shift_JIS） | **非対応** |
-| 特定プロトコル（Modbus RTU / COBS / SLIP / 独自バイナリフレーム） | **利用側で実装** — デコード済みテキスト上で組み立てるか、本ライブラリ外で扱う |
+| バイナリ受信 | `receiveBytes$` — デコード前のワイヤ `Uint8Array` チャンク（未フレーミング） |
+| UTF-8 以外の文字コード（例: Shift_JIS） | **非対応** — `receiveBytes$` のバイトをアプリ側でデコードする |
+| 特定プロトコル（Modbus RTU / COBS / SLIP / 独自バイナリフレーム） | **利用側で実装** — `receiveBytes$` 上でフレーミングするか、本ライブラリ外で扱う |
 
-用途から `receive$` / `lines$` / `terminalText$` を選ぶ手順は [receive$ / lines$ / terminalText$ の選び方](./stream-selection.md) を参照してください。
+用途から `receive$` / `lines$` / `terminalText$` / `receiveBytes$` を選ぶ手順は [receive$ / lines$ / terminalText$ の選び方](./stream-selection.md) を参照してください。
 
 ### `receive$` における「raw」の意味
 
 ドキュメントや JSDoc で言う **raw** は、**行未分割のデコード済みテキストチャンク**（`\r` などの制御文字を保持）を指します。ワイヤ上の生バイトや `Uint8Array` ストリームではありません。
 
-`send$(string)` は購読時に共有 `TextEncoder`（UTF-8）でエンコードします。`send$(Uint8Array)` は購読時のバイト列をコピーし、変換せず書き込みます。購読後に呼び出し元バッファを書き換えても、キュー待ちの送信内容は変わりません。受信は常に UTF-8 テキストのみのため、バイナリについては送受信が**非対称**です。
+`send$(string)` は購読時に共有 `TextEncoder`（UTF-8）でエンコードします。`send$(Uint8Array)` は購読時のバイト列をコピーし、変換せず書き込みます。購読後に呼び出し元バッファを書き換えても、キュー待ちの送信内容は変わりません。テキスト受信は UTF-8 のままです。ワイヤバイトは `receiveBytes$` で受け取ります。
 
-### 将来のバイナリ受信（設計論点のみ）
+### バイナリ受信（`receiveBytes$`）
 
-将来の API（例: `receiveBytes$`）は**本リリースでは実装しません**。v5.x の設計判断は、`receive$: Observable<string>` を維持したまま、加算的な `receiveBytes$: Observable<Uint8Array>` を追加する方式です。実装は別 PR です。
+`receive$: Observable<string>` を維持したまま、加算的な `receiveBytes$: Observable<Uint8Array>` を公開します。実装は [#698](https://github.com/gurezo/web-serial-rxjs/issues/698) です。
 
 要約:
 
-- `receive$` の置換ではなく、テキストと並列の**加算的** `receiveBytes$: Observable<Uint8Array>` を採る
-- 同一 read loop から、`TextDecoder` **より前**にワイヤバイトを fan-out する。`lines$` と terminal の挙動は変えない
-- `receive$` の型変更、または全機能のバイト列ベース化は保留する
-- SessionCore への全面統合は不採用とする
-- チャンク境界はプロトコルフレームではない。遅い購読者への無制限バックプレッシャーは約束しない
+- `receive$` の置換ではなく、テキストと並列の**加算的** `receiveBytes$: Observable<Uint8Array>`
+- 同一 read loop から、`TextDecoder` **より前**にコピーしたワイヤバイトを fan-out する。`lines$` と terminal の挙動は変えない
+- hot / replay なし。遅れて購読した consumer は過去チャンクを見逃す（`receive$` と同じ）
+- チャンク境界はプロトコルフレームではない。フレーミングは利用側の責務
+- 遅い購読者への無制限バックプレッシャーは約束しない
 - デコード済みテキストの再エンコードでは元のワイヤバイトを復元できない
+- `receive$` の型変更、全機能のバイト列ベース化、SessionCore 全面統合は採らない
 
-利用要件、加算方式、go / no-go 条件の全文: [バイナリ受信 API — 設計判断](./binary-receive-design.md)（[#635](https://github.com/gurezo/web-serial-rxjs/issues/635)、先行設計 [#545](https://github.com/gurezo/web-serial-rxjs/issues/545)、親 [#555](https://github.com/gurezo/web-serial-rxjs/issues/555)）。現行の対応範囲の明文化は [#540](https://github.com/gurezo/web-serial-rxjs/issues/540) です。
+利用要件と設計判断の全文: [バイナリ受信 API — 設計判断](./binary-receive-design.md)（[#635](https://github.com/gurezo/web-serial-rxjs/issues/635)、先行設計 [#545](https://github.com/gurezo/web-serial-rxjs/issues/545)、親 [#555](https://github.com/gurezo/web-serial-rxjs/issues/555)）。
 
 ## 公開 export
 
@@ -302,7 +303,7 @@ read pump を停止してポートを閉じます。すでに idle の場合も�
 
 セッションを永久破棄します。呼び出した時点で始まり、ポートと read pump の解放が終わると resolve します。`state$` の `'disposed'` は resolve より先に出ることがあります。`port.close()` の失敗では reject しません。想定外の teardown 失敗だけ `SerialError` で reject します。
 
-アクティブな接続があればポートと read pump を teardown し、`state$` に `'disposed'` を emit したうえで、すべてのセッション Observable（`state$`、`errors$`、`receive$`、`lines$`、`terminalText$`）を complete します。2 回目以降は同じ Promise を返し、同じ解放完了を待ちます。
+アクティブな接続があればポートと read pump を teardown し、`state$` に `'disposed'` を emit したうえで、すべてのセッション Observable（`state$`、`errors$`、`receive$`、`receiveBytes$`、`lines$`、`terminalText$`）を complete します。2 回目以降は同じ Promise を返し、同じ解放完了を待ちます。
 
 `'connecting'` で `open()` 開始後は、そのポートの解放が終わってから resolve します。`open()` 前（`requestPort()` 待ちを含む）は待たずに resolve します。ポート選択ダイアログは閉じず、その後に選ばれたポートは開きません。
 
@@ -322,7 +323,11 @@ dispose 後の `connect$` と `send$` は `SerialErrorCode.SESSION_DISPOSED` で
 
 ### `receive$: Observable<string>`
 
-内部の read pump が push する UTF-8 デコード済みテキスト（**行揃いではない**デコードチャンク列。**ワイヤ上の生バイトではありません**）。**subscription-lazy ではありません**：pump は `connect$` によって起動され、チャンクは multicast されます。遅れて購読した consumer は新しいデータのみを受け取ります。`\r` を含む制御文字もそのまま保持されます。**ターミナル風の表示**や **`\r` による上書き行**が必要なときは `receive$` を使います。**改行区切りのログ**や **1 行ずつの解析**には `lines$` を使います。詳細は [対応範囲](#対応範囲テキスト--バイナリ--文字コード) を参照してください。
+内部の read pump が push する UTF-8 デコード済みテキスト（**行揃いではない**デコードチャンク列。**ワイヤ上の生バイトではありません**）。**subscription-lazy ではありません**：pump は `connect$` によって起動され、チャンクは multicast されます。遅れて購読した consumer は新しいデータのみを受け取ります。`\r` を含む制御文字もそのまま保持されます。**ターミナル風の表示**や **`\r` による上書き行**が必要なときは `receive$` を使います。**改行区切りのログ**や **1 行ずつの解析**には `lines$` を使います。ワイヤバイトは `receiveBytes$` を使います。詳細は [対応範囲](#対応範囲テキスト--バイナリ--文字コード) を参照してください。
+
+### `receiveBytes$: Observable<Uint8Array>`
+
+デコード前のワイヤバイトです。各 emit は非空の read をコピーしたもので、不正な UTF-8 や任意オクテットもそのまま届きます。マルチバイト文字がチャンク境界で分割されても、`receive$` がまだ文字を出せないあいだにバイトは届きます。**hot** で **replay はありません**。遅れて購読した consumer は過去チャンクを見逃します。チャンク境界はプロトコルフレームではないので、長さ前置・CRC・COBS などのフレーミングはアプリ側です。`receive$` のチャンクを `TextEncoder` で再エンコードしても、元のワイヤバイトは復元できません。
 
 ### `terminalText$: Observable<string>`
 
@@ -336,7 +341,7 @@ dispose 後の `connect$` と `send$` は `SerialErrorCode.SESSION_DISPOSED` で
 
 ### `send$(data: string | Uint8Array): Observable<void>`
 
-ペイロードを送信キューに投入します。送るバイト列は `send$()` を呼んだ時点ではなく、Observable を購読した時点で決まります。文字列はその時点で共有 `TextEncoder` により UTF-8 エンコードされます。`Uint8Array` は購読時にコピーされ、そのバイト列が変換されずに書き込まれます（バイナリ**送信**のみ — 対応するバイナリ受信 API はありません）。購読後に呼び出し元バッファを書き換えても、キュー待ちの送信内容は変わりません。同じ Observable を複数購読した場合は、購読ごとにスナップショットします。並行する `send$` 呼び出しは内部 FIFO キューで呼び出し順に直列化されます。書き込み失敗は `SerialErrorCode.WRITE_FAILED` の `SerialError` に正規化され、subscriber にだけ流れます。`'connected'` 以外の状態で呼ぶと、`SerialErrorCode.PORT_NOT_OPEN` で即失敗し、この失敗も `errors$` には出ません。**購読により実行されます。**待機中に unsubscribe（`takeUntil` や `timeout` を含む）した送信は書き込まれません。すでに `writer.write()` が始まっている送信は、`next` / `error` / `complete` だけが止まり、書き込みの中断は保証されません。`disconnect$`、`dispose()`、および `'connected'` へ進む `connect$` は、まだ書き込みが始まっていない送信を破棄します。その subscriber は `PORT_NOT_OPEN` で失敗し、この失敗は `errors$` には出ません。実行中の write は中断されず、次の `send$` はその完了を待つため、書き込みは並行しません。詳細は [対応範囲](#対応範囲テキスト--バイナリ--文字コード) を参照してください。書き込みタイムアウトと中断の将来契約は [`send$()` 書き込みタイムアウトと中断 — 設計判断](./send-timeout-abort-design.md)（[#657](https://github.com/gurezo/web-serial-rxjs/issues/657)）を参照してください。現行リリースの `send$` 挙動は変わりません。
+ペイロードを送信キューに投入します。送るバイト列は `send$()` を呼んだ時点ではなく、Observable を購読した時点で決まります。文字列はその時点で共有 `TextEncoder` により UTF-8 エンコードされます。`Uint8Array` は購読時にコピーされ、そのバイト列が変換されずに書き込まれます。対応する受信は `receiveBytes$` です。購読後に呼び出し元バッファを書き換えても、キュー待ちの送信内容は変わりません。同じ Observable を複数購読した場合は、購読ごとにスナップショットします。並行する `send$` 呼び出しは内部 FIFO キューで呼び出し順に直列化されます。書き込み失敗は `SerialErrorCode.WRITE_FAILED` の `SerialError` に正規化され、subscriber にだけ流れます。`'connected'` 以外の状態で呼ぶと、`SerialErrorCode.PORT_NOT_OPEN` で即失敗し、この失敗も `errors$` には出ません。**購読により実行されます。**待機中に unsubscribe（`takeUntil` や `timeout` を含む）した送信は書き込まれません。すでに `writer.write()` が始まっている送信は、`next` / `error` / `complete` だけが止まり、書き込みの中断は保証されません。`disconnect$`、`dispose()`、および `'connected'` へ進む `connect$` は、まだ書き込みが始まっていない送信を破棄します。その subscriber は `PORT_NOT_OPEN` で失敗し、この失敗は `errors$` には出ません。実行中の write は中断されず、次の `send$` はその完了を待つため、書き込みは並行しません。詳細は [対応範囲](#対応範囲テキスト--バイナリ--文字コード) を参照してください。書き込みタイムアウトと中断の将来契約は [`send$()` 書き込みタイムアウトと中断 — 設計判断](./send-timeout-abort-design.md)（[#657](https://github.com/gurezo/web-serial-rxjs/issues/657)）を参照してください。現行リリースの `send$` 挙動は変わりません。
 
 ## SerialError / SerialErrorCode
 

@@ -1,6 +1,6 @@
-# Choosing `receive$`, `lines$`, or `terminalText$`
+# Choosing `receive$`, `lines$`, `terminalText$`, or `receiveBytes$`
 
-`SerialSession` exposes three receive-side text streams. Pick by **what you want to do**, not by which name sounds “raw.” This page is the decision guide; for option tables and formal contracts, see [API concepts](./concepts.md) and the [TypeDoc API Reference](modules.html).
+`SerialSession` exposes three receive-side text streams and an additive byte stream. Pick by **what you want to do**, not by which name sounds “raw.” This page is the decision guide; for option tables and formal contracts, see [API concepts](./concepts.md) and the [TypeDoc API Reference](modules.html).
 
 Parent: [#555](https://github.com/gurezo/web-serial-rxjs/issues/555) · Issue: [#559](https://github.com/gurezo/web-serial-rxjs/issues/559) · Related: [Communication pattern Recipes](./recipes.md)
 
@@ -13,7 +13,7 @@ Parent: [#555](https://github.com/gurezo/web-serial-rxjs/issues/555) · Issue: [
 | Handle decoder chunks as they arrive | `receive$` |
 | Handle display control that uses `\r` | `receive$` or `terminalText$` |
 | Bind terminal-style text to a UI | `terminalText$` |
-| Receive raw `Uint8Array` (wire bytes) | **Not supported** — see [Supported data](./concepts.md#supported-data-text-binary--charset), [Binary receive design](./binary-receive-design.md), and [#635](https://github.com/gurezo/web-serial-rxjs/issues/635) |
+| Receive raw `Uint8Array` (wire bytes) | `receiveBytes$` |
 
 ## Responsibilities at a glance
 
@@ -22,8 +22,9 @@ Parent: [#555](https://github.com/gurezo/web-serial-rxjs/issues/555) · Issue: [
 | `receive$` | UTF-8 **decoded chunks** from the read pump. Not line-aligned. Preserves `\r` and other control characters. **Not** wire bytes. |
 | `lines$` | Complete lines framed with `\n`, `\r\n`, and lone interior `\r`. For logs, one-line replies, and parsers. |
 | `terminalText$` | Cumulative **display** text derived from `receive$`. Folds `\r` redraws; by default strips ANSI for plain-text UIs. Equivalent to `createTerminalBuffer(receive$).text$`. |
+| `receiveBytes$` | Unframed wire `Uint8Array` chunks taken **before** decode. Not a replacement for `receive$`. Framing stays in the application. |
 
-All three are driven by the same `connect$` read pump. The pump itself is **not** subscription-lazy. What a late subscriber receives depends on the stream:
+All four are driven by the same `connect$` read pump. The pump itself is **not** subscription-lazy. What a late subscriber receives depends on the stream:
 
 <a id="subscription-replay-contract"></a>
 
@@ -34,6 +35,7 @@ Issue: [#634](https://github.com/gurezo/web-serial-rxjs/issues/634)
 | Stream | Temperature | Replay to a late subscriber | When the subscriber count is 0 | Reset |
 | --- | --- | --- | --- | --- |
 | `receive$` | Hot. The pump pushes with or without subscribers | None | Chunks that arrive in the gap are dropped | Completes on `dispose()` |
+| `receiveBytes$` | Hot. The pump pushes with or without subscribers | None | Chunks that arrive in the gap are dropped | Completes on `dispose()` |
 | `lines$` | Hot | Emitted lines are not replayed | The incomplete tail stays in the session line buffer. That buffer does not follow the subscriber count | Disconnect and teardown drop the incomplete tail. Completes on `dispose()` |
 | `terminalText$` | Hot multicast only while at least one subscriber remains | The latest folded value, and only while another subscriber is still connected | Drops the folded state and the upstream `receive$` subscription. Chunks that arrive in the gap are not folded | When the subscriber count returns to 0. If `receive$` completes while subscribed, `terminalText$` completes too |
 
@@ -41,7 +43,7 @@ Issue: [#634](https://github.com/gurezo/web-serial-rxjs/issues/634)
 
 ## Do not depend on chunk boundaries
 
-`receive$` emissions follow the browser’s `ReadableStream` read sizes and the streaming `TextDecoder` — **not** your protocol’s message boundaries.
+`receive$` and `receiveBytes$` emissions follow the browser’s `ReadableStream` read sizes (text also follows the streaming `TextDecoder`) — **not** your protocol’s message boundaries.
 
 - A single logical line may arrive as several `receive$` chunks.
 - One `receive$` chunk may contain several complete lines (those complete lines also appear on `lines$`).
@@ -82,14 +84,17 @@ Use **`terminalText$`** when you want a **single string** suitable for a termina
 
 Prefer `terminalText$` for display binding. Dropping the last subscription drops the display history. See [Subscription and replay contract](#subscription-replay-contract). Prefer `receive$` when you need the undecorated chunk stream (raw escapes, custom folding, or non-display consumers).
 
-## Binary receive is not supported
+## When to use `receiveBytes$`
 
-There is **no** `receiveBytes$` or public `Uint8Array` receive stream. The read pump always decodes with a streaming UTF-8 `TextDecoder`.
+Use **`receiveBytes$`** when you need raw wire bytes:
 
-- **Binary send** is supported via `send$(Uint8Array)`.
-- **Binary receive** is not — send/receive are asymmetric for binary payloads.
+- Preserve invalid UTF-8 or arbitrary octets
+- Frame Modbus RTU / COBS / SLIP or another binary protocol in the application
+- Decode a non-UTF-8 charset in application code
 
-Current limits and design notes: [Supported data](./concepts.md#supported-data-text-binary--charset). Design decision (v5.x additive `receiveBytes$`; not implemented in the current release): [Binary receive API — design decision](./binary-receive-design.md) ([#635](https://github.com/gurezo/web-serial-rxjs/issues/635)).
+`receiveBytes$` is **hot** with **no replay**. Chunk boundaries are not protocol frames. Re-encoding a `receive$` chunk with `new TextEncoder().encode(chunk)` does **not** recover original wire bytes. Uses that already fit text stay on `receive$` / `lines$` / `terminalText$`.
+
+Supported data: [Supported data](./concepts.md#supported-data-text-binary--charset). Design decision: [Binary receive API — design decision](./binary-receive-design.md) ([#635](https://github.com/gurezo/web-serial-rxjs/issues/635), implementation [#698](https://github.com/gurezo/web-serial-rxjs/issues/698)).
 
 ## Related guides
 
@@ -100,4 +105,4 @@ Current limits and design notes: [Supported data](./concepts.md#supported-data-t
 - [Request / Response recipes](./request-response.md) — wait on `lines$` or `receive$`, then send
 - [Timeout / cancel / retry](./timeout-cancel-retry.md) — deadlines around waits
 - [API concepts – Supported data](./concepts.md#supported-data-text-binary--charset) — text / binary / charset scope
-- [Binary receive API — design decision](./binary-receive-design.md) — v5.x additive byte stream and go / no-go
+- [Binary receive API — design decision](./binary-receive-design.md) — design record for additive `receiveBytes$`

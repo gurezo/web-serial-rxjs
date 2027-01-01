@@ -6,7 +6,7 @@
 
 A TypeScript library that wraps the Web Serial API with a minimal, session-oriented RxJS surface. The public API exposes a single `SerialSession` so applications can drive their UI from `state$` (canonical lifecycle state) + `errors$` (session-scoped errors) + `receive$` + `lines$`, without rebuilding read loops or send queues themselves.
 
-**Primary focus: UTF-8 text.** Incoming data is always decoded with a streaming UTF-8 `TextDecoder`. `receive$` emits **decoded text chunks** (unframed), not raw wire bytes. Binary **send** via `send$(Uint8Array)` is supported; binary **receive**, non-UTF-8 charsets, and protocol framing (Modbus, COBS, SLIP, …) are out of scope. See [Supported data](#supported-data-text--binary--charset) below and [API concepts](https://github.com/gurezo/web-serial-rxjs/blob/main/packages/web-serial-rxjs/docs/guide/en/concepts.md#supported-data-text--binary--charset).
+**Primary focus: UTF-8 text.** The text path decodes with a streaming UTF-8 `TextDecoder`. `receive$` emits **decoded text chunks** (unframed), not raw wire bytes. Wire bytes are available on additive `receiveBytes$`. Binary **send** via `send$(Uint8Array)` is supported. Non-UTF-8 charsets and protocol framing (Modbus, COBS, SLIP, …) stay in the application. See [Supported data](#supported-data-text--binary--charset) below and [API concepts](https://github.com/gurezo/web-serial-rxjs/blob/main/packages/web-serial-rxjs/docs/guide/en/concepts.md#supported-data-text--binary--charset).
 
 ## Browser support
 
@@ -50,11 +50,11 @@ After a successful `connect$`, use `state.portInfo` when handling `state$` with 
 | Newline-delimited string receive | `lines$` |
 | Terminal display with `\r` redraws | `receive$` / `terminalText$` |
 | Binary send | `send$(Uint8Array)` |
-| Binary receive | **Not supported** (no raw `Uint8Array` receive stream) |
+| Binary receive | `receiveBytes$` (unframed wire `Uint8Array` chunks) |
 | Non-UTF-8 charsets | **Not supported** |
 | Protocol framing (Modbus, COBS, SLIP, …) | **Application-side** |
 
-Full notes and future design considerations: [API concepts — Supported data](https://github.com/gurezo/web-serial-rxjs/blob/main/packages/web-serial-rxjs/docs/guide/en/concepts.md#supported-data-text--binary--charset).
+Full notes: [API concepts — Supported data](https://github.com/gurezo/web-serial-rxjs/blob/main/packages/web-serial-rxjs/docs/guide/en/concepts.md#supported-data-text--binary--charset).
 
 ## `receive$` vs `lines$`
 

@@ -11,7 +11,7 @@ Parent: [#555](https://github.com/gurezo/web-serial-rxjs/issues/555) · Issue: [
 | 軸 | **通信パターン**（デバイスブランドではない） |
 | デバイス名 | 製品名を互換性の保証として扱わない |
 | 新規の長文ページ | 既存 Guide / Recipe への **リンク**を優先 |
-| バイナリ受信 | **未対応** — [#635](https://github.com/gurezo/web-serial-rxjs/issues/635) と [対応範囲](./concepts.md#対応範囲（テキスト-バイナリ--文字コード）) を参照 |
+| バイナリ受信 | `receiveBytes$` — 未フレーミングのワイヤバイト。フレーミングは利用側。[対応範囲](./concepts.md#対応範囲（テキスト-バイナリ--文字コード）) |
 
 ## カタログ
 
@@ -26,6 +26,7 @@ Parent: [#555](https://github.com/gurezo/web-serial-rxjs/issues/555) · Issue: [
 | [再接続ポリシー](#再接続ポリシー) | `state$`, `connect$`、`dispose()` 後は新セッション | [disposed では再接続しない](./timeout-cancel-retry.md#では再接続しない) · [致命的エラー時の再接続](./advanced-usage.md#致命的エラー時の再接続) |
 | [Fake SerialSession テスト](#fake-serialsession-テスト) | `SerialSession` 契約を満たす Fake | [実機なしテスト](./testing.md) |
 | [バイナリ送信（`Uint8Array`）](#バイナリ送信uint8array) | `send$(Uint8Array)` | [対応範囲](./concepts.md#対応範囲（テキスト-バイナリ--文字コード）) |
+| [バイナリ受信（`receiveBytes$`）](#バイナリ受信receivebytes) | `receiveBytes$` | [選び方](./stream-selection.md) · [対応範囲](./concepts.md#対応範囲（テキスト-バイナリ--文字コード）) |
 
 ---
 
@@ -107,10 +108,10 @@ Parent: [#555](https://github.com/gurezo/web-serial-rxjs/issues/555) · Issue: [
 | --- | --- |
 | **対象 API** | `send$(Uint8Array)` — 購読時のバイト列を変換せず書き込む |
 | **適している用途** | 対向が既に理解している不透明なバイナリペイロードの送信 |
-| **適していない用途** | バイナリ**受信**（`receiveBytes$` / `Uint8Array` 受信ストリームなし）；Modbus RTU / COBS / SLIP をライブラリ機能として期待すること |
-| **詳細** | [対応範囲](./concepts.md#対応範囲（テキスト-バイナリ--文字コード）) · 設計判断 [#635](https://github.com/gurezo/web-serial-rxjs/issues/635) |
+| **適していない用途** | Modbus RTU / COBS / SLIP をライブラリ機能として期待すること |
+| **詳細** | [対応範囲](./concepts.md#対応範囲（テキスト-バイナリ--文字コード）) · 受信は `receiveBytes$` |
 
-短い例（送信のみ。受信は引き続き UTF-8 テキスト）:
+短い例（送信のみ）:
 
 ```typescript
 import { firstValueFrom } from 'rxjs';
@@ -125,11 +126,24 @@ await firstValueFrom(session.send$(payload));
 
 ライブラリは `send$` の購読時に `Uint8Array` をコピーします。その購読より後に `payload` を書き換えても、キュー待ちの送信内容は変わりません。購読前の書き換えは送られます。`send$` は cold です。
 
+<a id="バイナリ受信receivebytes"></a>
+
+### バイナリ受信（`receiveBytes$`）
+
+| | |
+| --- | --- |
+| **対象 API** | `receiveBytes$` — デコード前の未フレーミングなワイヤ `Uint8Array` |
+| **適している用途** | 不正 UTF-8 の保持、利用側フレーミングのバイナリプロトコル、アプリ側の文字コード変換 |
+| **適していない用途** | コアへの Modbus RTU / COBS / SLIP 実装を期待すること。チャンク境界をフレームとみなすこと |
+| **詳細** | [選び方](./stream-selection.md) · [対応範囲](./concepts.md#対応範囲（テキスト-バイナリ--文字コード）) |
+
+`receiveBytes$` は hot で replay なしです。テキストで足りる用途は `receive$` / `lines$` / `terminalText$` を使います。
+
 ---
 
 ## 関連
 
-- [receive$ / lines$ / terminalText$ の選び方](./stream-selection.md) — 迷ったら先に受信ストリームを選ぶ
+- [receive$ / lines$ / terminalText$ / receiveBytes$ の選び方](./stream-selection.md) — 迷ったら先に受信ストリームを選ぶ
 - [実機なしのテスト](./testing.md) — fake session と契約テスト
 - [トラブルシューティング](./troubleshooting.md) — ポート選択、改行、再接続の症状
 - [API Reference（TypeDoc）](../../api/modules.html) — オプション、型、正式なシグネチャ

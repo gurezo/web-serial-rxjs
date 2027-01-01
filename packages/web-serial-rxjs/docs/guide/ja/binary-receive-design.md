@@ -1,21 +1,21 @@
 # バイナリ受信 API — 設計判断
 
-本ページは、v5.x のバイナリ受信 API（`receiveBytes$`）に関する**設計判断**の記録です。現行リリースで公開の `Uint8Array` 受信ストリームを追加するものではありません。実装と、バイト欠落・変形がないこと／テキスト系ストリームの回帰テストは、本設計メモとは**別 Issue・別 PR**です。
+本ページは、v5.x のバイナリ受信 API（`receiveBytes$`）に関する**設計判断**の記録です。実装は [#698](https://github.com/gurezo/web-serial-rxjs/issues/698) です。利用手順は [対応範囲](./concepts.md#対応範囲テキスト--バイナリ--文字コード) と [選び方](./stream-selection.md) を参照してください。
 
-Parent: [#555](https://github.com/gurezo/web-serial-rxjs/issues/555) · Issue: [#635](https://github.com/gurezo/web-serial-rxjs/issues/635) · 先行設計: [#545](https://github.com/gurezo/web-serial-rxjs/issues/545) · 関連: [対応範囲](./concepts.md#対応範囲テキスト--バイナリ--文字コード) · [receive$ / lines$ / terminalText$ の選び方](./stream-selection.md) · [v1 → v2 マイグレーション](./migration-v2.md)
+Parent: [#555](https://github.com/gurezo/web-serial-rxjs/issues/555) · Issue: [#635](https://github.com/gurezo/web-serial-rxjs/issues/635) · 実装: [#698](https://github.com/gurezo/web-serial-rxjs/issues/698) · 先行設計: [#545](https://github.com/gurezo/web-serial-rxjs/issues/545) · 関連: [対応範囲](./concepts.md#対応範囲テキスト--バイナリ--文字コード) · [選び方](./stream-selection.md) · [v1 → v2 マイグレーション](./migration-v2.md)
 
 ## 推奨判断（現状）
 
-**v5.x では、`receive$: Observable<string>` を維持したまま、加算的な `receiveBytes$: Observable<Uint8Array>` を追加する方式を採る。公開 API の実装は本ページでは行わない。**
+**v5.x では、`receive$: Observable<string>` を維持したまま、加算的な `receiveBytes$: Observable<Uint8Array>` を追加する。**
 
 | 判断 | 状態 |
 | --- | --- |
 | 採用する公開形状 | 加算的 `receiveBytes$: Observable<Uint8Array>`。`receive$` / `lines$` / `terminalText$` は変えない |
-| 現行リリースで公開 API にバイナリ受信を追加する | **しない**（実装は別 PR） |
+| 公開 API にバイナリ受信を追加する | **済み**（[#698](https://github.com/gurezo/web-serial-rxjs/issues/698)） |
 | `receive$` の型変更、または全機能のバイト列ベース化 | **保留**（具体的な利用要件が出るまで） |
 | SessionCore への全面統合 | **不採用** |
 | 現行の対応範囲を明文化する | 済み（[対応範囲](./concepts.md#対応範囲テキスト--バイナリ--文字コード)、[#540](https://github.com/gurezo/web-serial-rxjs/issues/540)） |
-| 実装 | 本設計メモとは**別 Issue・別 PR**。バイト列が欠落・変形なく届くことと、テキスト系ストリームの回帰テストを伴う |
+| 実装 | [#698](https://github.com/gurezo/web-serial-rxjs/issues/698)。バイト列が欠落・変形なく届くことと、テキスト系ストリームの回帰テストを伴う |
 
 先行設計 [#545](https://github.com/gurezo/web-serial-rxjs/issues/545) は、具体的な需要が確認されるまで追加を見送る判断を記録していました。v5.x の [#635](https://github.com/gurezo/web-serial-rxjs/issues/635) は、その preferred 形状（加算的 `receiveBytes$`）を採用方針として確定し、`receive$` の型変更と SessionCore 全面統合を切り分けます。
 
@@ -23,14 +23,14 @@ Parent: [#555](https://github.com/gurezo/web-serial-rxjs/issues/555) · Issue: [
 
 ## 利用要件
 
-実装 PR の前に、対象プロトコルと必要な API を次のとおり整理します。
+対象プロトコルと必要な API は次のとおりです。
 
 | 要件 | 必要なもの | 現行 API |
 | --- | --- | --- |
 | 改行／プロンプトのテキストプロトコル、シェル、ログ | `lines$` / `receive$` / `terminalText$` | 足りる |
 | デコード済みチャンク上のカスタム**テキスト**フレーミング | `receive$` 上の RxJS 合成 | 足りる |
-| 任意オクテット、不正な UTF-8 を保持する | `TextDecoder` **より前**のワイヤバイト | 現行 pump では不可。不正 UTF-8 は U+FFFD に置き換わる |
-| Modbus RTU、COBS、SLIP、独自**バイナリ**フレーム | 未フレーミングの `Uint8Array` チャンク。フレーミングは利用側 | バイナリ受信は非対応。プロトコル実装はコアの対象外 |
+| 任意オクテット、不正な UTF-8 を保持する | `TextDecoder` **より前**のワイヤバイト | `receiveBytes$`。`receive$` では不正 UTF-8 は U+FFFD に置き換わる |
+| Modbus RTU、COBS、SLIP、独自**バイナリ**フレーム | 未フレーミングの `Uint8Array` チャンク。フレーミングは利用側 | `receiveBytes$`。プロトコル実装はコアの対象外 |
 | UTF-8 以外の文字コード（例: Shift_JIS） | ワイヤバイトとアプリ側デコード | **非対応**。バイト先行でもアプリ側デコードが必要 |
 
 必要な公開 API:
@@ -45,16 +45,16 @@ readonly receiveBytes$: Observable<Uint8Array>;
 
 デコード済み文字列の再エンコード（`new TextEncoder().encode(chunk)`）は、元のワイヤバイトを**復元しない**。不正 UTF-8 やバイナリプロトコルでは損失がある。`receiveBytes$` の代替にしてはいけません。
 
-## 現状の挙動
+## 実装後の挙動
 
-本ライブラリは **UTF-8 テキスト中心**です。現行リリースの公開 API と実行時の動作は、実装 PR が入るまで変わりません。
+本ライブラリは **UTF-8 テキスト中心**です。
 
-- 内部の read pump は `port.readable`（`ReadableStream<Uint8Array>`）を読み、直後にストリーミング `TextDecoder`（UTF-8、`fatal: false`、`stream: true`）でデコードする
+- 内部の read pump は `port.readable`（`ReadableStream<Uint8Array>`）を読み、コピーしたバイトを `receiveBytes$` へ流したあと、ストリーミング `TextDecoder`（UTF-8、`fatal: false`、`stream: true`）でデコードする
 - `receive$` / `lines$` / `terminalText$` はいずれも、そのデコード済みチャンク由来の `Observable<string>`
-- バイナリ**送信**（`send$(Uint8Array)`）は対応、バイナリ**受信**は非対応。バイナリについては送受信が非対称
+- バイナリ**送信**（`send$(Uint8Array)`）とバイナリ**受信**（`receiveBytes$`）の両方に対応する
 - ドキュメントや JSDoc で言う `receive$` の **「raw」は行未分割のデコード済みテキスト**であり、ワイヤ上の生バイトではない
 
-公開のエンコーディングオプションやバイトストリームは、現状ありません。バイナリ受信が README で対象外と明記されているため、これは不具合ではなく、v5.x で扱う新機能です。
+公開のエンコーディングオプションはありません。UTF-8 以外の文字コードとプロトコルフレーミングは利用側です。
 
 ## 採らない案
 
@@ -76,7 +76,7 @@ readonly receiveBytes$: Observable<Uint8Array>;
 flowchart LR
   portReadable["port.readable Uint8Array"]
   readPump["read pump"]
-  bytesFanout["将来: receiveBytes$"]
+  bytesFanout["receiveBytes$"]
   decoder["TextDecoder UTF-8"]
   textStreams["receive$ / lines$ / terminalText$"]
   portReadable --> readPump
@@ -108,7 +108,7 @@ Web Serial が渡す `Uint8Array` のサイズはブラウザ／OS 側の都合�
 
 - 1 論理フレームが多数の read にまたがることがある
 - 1 回の read に複数フレームや途中フレームが含まれることがある
-- 将来の `receiveBytes$` も **未フレーミングのバイトチャンク** を emit する。長さ前置・CRC・COBS などのフレーミングは利用側の責務 — `receive$` の「チャンク境界に依存しない」と同じ（[選び方](./stream-selection.md#チャンク境界に依存しない)）
+- `receiveBytes$` も **未フレーミングのバイトチャンク** を emit する。長さ前置・CRC・COBS などのフレーミングは利用側の責務 — `receive$` の「チャンク境界に依存しない」と同じ（[選び方](./stream-selection.md#チャンク境界に依存しない)）
 
 ### 同一 read loop からの fan-out
 
@@ -134,38 +134,35 @@ Web Serial が渡す `Uint8Array` のサイズはブラウザ／OS 側の都合�
 | `receive$` | 未フレーミングの UTF-8 **デコード済み**チャンク |
 | `lines$` | テキスト経路由来の改行区切り文字列 |
 | `terminalText$` | `receive$` の表示向け畳み込み |
-| `receiveBytes$`（v5.x で追加予定） | 未フレーミングの**ワイヤ** `Uint8Array` — 並列の opt-in。**置換ではない** |
+| `receiveBytes$` | 未フレーミングの**ワイヤ** `Uint8Array` — 並列の opt-in。**置換ではない** |
 
 `receive$` をバイトへ置き換えたり意味を変えたりしない。テキストストリームは安定に保ち、バイト API は加算的であること。
 
 ## 加算的スケッチ
-
-例示のみ — **未実装**:
 
 ```typescript
 interface SerialSession {
   readonly receive$: Observable<string>;
   readonly lines$: Observable<string>;
   readonly terminalText$: Observable<string>;
-  /** 仮 — 本リリースには存在しない */
   readonly receiveBytes$: Observable<Uint8Array>;
 }
 ```
 
-将来の実装 PR 向け制約:
+実装時の制約:
 
 - **加算的 / opt-in:** 既存アプリはバイトを購読しなくても動作する
 - **非破壊:** `receive$` / `lines$` / `terminalText$` の削除や意味変更をしない
 - **デコード順:** bytes の fan-out のあとで `TextDecoder`
 - **コアにプロトコルヘルパを置かない**（Modbus / COBS / SLIP は対象外 — 親 [#555](https://github.com/gurezo/web-serial-rxjs/issues/555)）
 - **SessionCore へ全面統合しない**
-- **別 PR** とテスト。本設計ページだけでは API コードのマージ承認にはならない
+- 実装は [#698](https://github.com/gurezo/web-serial-rxjs/issues/698)
 
-任意の後続案（これも実装 PR の範囲外）: バイトのみ利用時にテキストデコードを止めるオプション、明示的バッファ上限。加算的 `receiveBytes$` の初回実装には不要です。
+任意の後続案（初回実装の範囲外）: バイトのみ利用時にテキストデコードを止めるオプション、明示的バッファ上限。
 
 ## v1 `client.bytes$` との互換
 
-v1 は `client.bytes$` を公開していました。v2+ で削除され、いまもバイナリ受信 API はありません。[v2 への移行](./migration-v2.md) を参照してください。
+v1 は `client.bytes$` を公開していました。v2+ で削除されました。v5.x の置換は `receiveBytes$` です。[v2 への移行](./migration-v2.md) を参照してください。
 
 | 方針 | 判断 |
 | --- | --- |
@@ -173,7 +170,7 @@ v1 は `client.bytes$` を公開していました。v2+ で削除され、い�
 | `receive$` チャンクへの `TextEncoder.encode` | **非推奨** — ワイヤバイトを復元しない |
 | 加算的 `receiveBytes$` | v5.x の採用形状。設計なしの v1 意味の暗黙復活はしない |
 
-将来バイト API を出す場合、マイグレーション注記は本ページと `migration-v2.md` を指し、デコード済み文字列からのロスレス往復を主張しないこと。
+マイグレーション注記は本ページと `migration-v2.md` を指し、デコード済み文字列からのロスレス往復を主張しません。
 
 ## go / no-go チェックリスト
 
@@ -190,7 +187,7 @@ v1 は `client.bytes$` を公開していました。v2+ で削除され、い�
 | 破壊的変更なしの加算 API が可能か | **はい** |
 | `receive$` の型変更や全機能のバイト列化が必要か | **いいえ — 保留** |
 | SessionCore 全面統合が必要か | **いいえ — 不採用** |
-| 本ページだけで実装をマージしてよいか | **いいえ — 実装は別 PR** |
+| 本ページだけで実装をマージしてよいか | **いいえ — 実装は [#698](https://github.com/gurezo/web-serial-rxjs/issues/698)** |
 
 ### Go（実装 PR）
 
@@ -211,7 +208,6 @@ v1 は `client.bytes$` を公開していました。v2+ で削除され、い�
 
 ## 対象外
 
-- 本ドキュメント変更での `receiveBytes$` 実装
 - Modbus RTU / COBS / SLIP / デバイス専用 API
 - Web Serial 非対応ブラウザ向け Polyfill
 - 未検証ハードウェアを対応済みと称すること
@@ -219,7 +215,7 @@ v1 は `client.bytes$` を公開していました。v2+ で削除され、い�
 ## 関連ガイド
 
 - [対応範囲（concepts）](./concepts.md#対応範囲テキスト--バイナリ--文字コード) — 現行の対応表
-- [receive$ / lines$ / terminalText$ の選び方](./stream-selection.md) — テキストストリームの選択
+- [選び方](./stream-selection.md) — 受信ストリームの選択
 - [通信パターン別 Recipes](./recipes.md) — パターン索引
 - [v1 → v2 マイグレーション](./migration-v2.md) — `client.bytes$` 削除
 - [ブラウザサポートと公式サポート方針](./browser-support.md) — API 実装状況と公式サポート

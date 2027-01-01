@@ -7,7 +7,7 @@ The public surface consists of a single factory (`createSerialSession`), the run
 
 ## Supported data (text / binary / charset)
 
-This library is **UTF-8 text–first**. The internal read pump always decodes with a streaming `TextDecoder` (UTF-8, `fatal: false`, `stream: true`). There is no public encoding option.
+This library is **UTF-8 text–first**. The text path decodes with a streaming `TextDecoder` (UTF-8, `fatal: false`, `stream: true`). There is no public encoding option. Use the additive `receiveBytes$` stream when you need wire bytes.
 
 | Item | Current support |
 | --- | --- |
@@ -16,32 +16,33 @@ This library is **UTF-8 text–first**. The internal read pump always decodes wi
 | Newline-delimited string receive | `lines$` |
 | Terminal display with `\r` redraws | `receive$` / `terminalText$` |
 | Binary send | `send$(Uint8Array)` — bytes copied at subscribe and written unchanged |
-| Binary receive | **Not supported** — no `receiveBytes$` or raw `Uint8Array` receive stream |
-| Non-UTF-8 charsets (e.g. Shift_JIS) | **Not supported** |
-| Protocol framing (Modbus RTU, COBS, SLIP, custom binary frames) | **Application-side** — compose on decoded text or handle outside this library |
+| Binary receive | `receiveBytes$` — unframed wire `Uint8Array` chunks taken before decode |
+| Non-UTF-8 charsets (e.g. Shift_JIS) | **Not supported** — decode `receiveBytes$` in the application |
+| Protocol framing (Modbus RTU, COBS, SLIP, custom binary frames) | **Application-side** — frame on `receiveBytes$` or handle outside this library |
 
-To choose among `receive$`, `lines$`, and `terminalText$` by use case, see [Choosing receive$ / lines$ / terminalText$](./stream-selection.md).
+To choose among `receive$`, `lines$`, `terminalText$`, and `receiveBytes$` by use case, see [Choosing receive$ / lines$ / terminalText$ / receiveBytes$](./stream-selection.md).
 
 ### What “raw” means on `receive$`
 
 In docs and JSDoc, **raw** means **unframed decoded text chunks** (not line-split; `\r` and other control characters preserved). It does **not** mean raw wire bytes or a `Uint8Array` stream.
 
-`send$(string)` encodes with a shared `TextEncoder` (UTF-8) when subscribed. `send$(Uint8Array)` copies those bytes at subscribe and writes them unchanged. A later mutation of the caller's buffer does not change a queued write. Receive remains UTF-8 text only, so send/receive are **asymmetric** for binary payloads.
+`send$(string)` encodes with a shared `TextEncoder` (UTF-8) when subscribed. `send$(Uint8Array)` copies those bytes at subscribe and writes them unchanged. A later mutation of the caller's buffer does not change a queued write. Text receive stays UTF-8. Wire bytes arrive on `receiveBytes$`.
 
-### Future binary receive (design notes only)
+### Binary receive (`receiveBytes$`)
 
-A possible future API (for example `receiveBytes$`) is **not** implemented in this release. The v5.x design decision is to keep `receive$: Observable<string>` and add `receiveBytes$: Observable<Uint8Array>` as an additive stream. Implementation is a separate PR.
+`receive$: Observable<string>` stays in place. The library also exposes additive `receiveBytes$: Observable<Uint8Array>`. Implementation: [#698](https://github.com/gurezo/web-serial-rxjs/issues/698).
 
 Summary:
 
-- Adopt an **additive** `receiveBytes$: Observable<Uint8Array>` (parallel to text streams), not a replacement for `receive$`
-- Fan out wire bytes from the same read loop **before** `TextDecoder`. Leave `lines$` and terminal behavior unchanged
-- Hold a `receive$` type change, or rebuilding every feature on bytes
-- Reject full integration into a SessionCore class
-- Chunk boundaries are not protocol frames; no unbounded backpressure promise for slow subscribers
+- **Additive** `receiveBytes$: Observable<Uint8Array>` (parallel to text streams), not a replacement for `receive$`
+- Fan out a **copy** of wire bytes from the same read loop **before** `TextDecoder`. Leave `lines$` and terminal behavior unchanged
+- Hot, no replay. Late subscribers miss past chunks (same as `receive$`)
+- Chunk boundaries are not protocol frames. Framing stays in the application
+- No unbounded backpressure promise for slow subscribers
 - Re-encoding decoded text does **not** restore original wire bytes
+- A `receive$` type change, rebuilding every feature on bytes, and full SessionCore integration are not adopted
 
-Full usage requirements, additive design, and go / no-go criteria: [Binary receive API — design decision](./binary-receive-design.md) ([#635](https://github.com/gurezo/web-serial-rxjs/issues/635), prior design [#545](https://github.com/gurezo/web-serial-rxjs/issues/545), parent [#555](https://github.com/gurezo/web-serial-rxjs/issues/555)). Current limits were documented in [#540](https://github.com/gurezo/web-serial-rxjs/issues/540).
+Full usage requirements and design decision: [Binary receive API — design decision](./binary-receive-design.md) ([#635](https://github.com/gurezo/web-serial-rxjs/issues/635), prior design [#545](https://github.com/gurezo/web-serial-rxjs/issues/545), parent [#555](https://github.com/gurezo/web-serial-rxjs/issues/555)).
 
 ## Public exports
 
@@ -302,7 +303,7 @@ Stops the read pump and closes the port. Safe to call when already idle or while
 
 Permanently tears down the session. Starts immediately. Resolves when the port and read pump are released. `state$` may emit `'disposed'` before that. `port.close()` failures are swallowed. An unexpected teardown failure rejects with `SerialError`.
 
-Closes any active connection, emits `'disposed'` on `state$`, and **completes every session observable** (`state$`, `errors$`, `receive$`, `lines$`, `terminalText$`). A second call returns the same promise and waits for the same release.
+Closes any active connection, emits `'disposed'` on `state$`, and **completes every session observable** (`state$`, `errors$`, `receive$`, `receiveBytes$`, `lines$`, `terminalText$`). A second call returns the same promise and waits for the same release.
 
 During `'connecting'`, if `open()` has started, the promise resolves only after that port is released. If `open()` has not started, including while `requestPort()` is pending, it resolves without waiting. The port picker is not dismissed, and a port selected afterward is not opened.
 
@@ -322,7 +323,11 @@ Session-scoped error channel. It emits read-pump errors after the session is con
 
 ### `receive$: Observable<string>`
 
-UTF-8 decoded text pushed by the internal read pump as **decoder chunks** (not line-oriented, and **not** wire bytes). **Not subscription-lazy** — the pump is started by `connect$` and chunks are multicast. Late subscribers see only new data. Carriage returns and other control characters are preserved. Use **`receive$`** for terminal-like mirrors and any output that depends on `\r` (for example interactive shells or progress lines). Use **`lines$`** for newline-framed logs and line-by-line parsing. See [Supported data](#supported-data-text--binary--charset).
+UTF-8 decoded text pushed by the internal read pump as **decoder chunks** (not line-oriented, and **not** wire bytes). **Not subscription-lazy** — the pump is started by `connect$` and chunks are multicast. Late subscribers see only new data. Carriage returns and other control characters are preserved. Use **`receive$`** for terminal-like mirrors and any output that depends on `\r` (for example interactive shells or progress lines). Use **`lines$`** for newline-framed logs and line-by-line parsing. Use **`receiveBytes$`** for wire bytes. See [Supported data](#supported-data-text--binary--charset).
+
+### `receiveBytes$: Observable<Uint8Array>`
+
+Wire bytes taken **before** UTF-8 decoding. Each emission is a copy of a non-empty read, so invalid UTF-8 and arbitrary octets arrive unchanged. Split multi-byte characters still emit their raw bytes even while `receive$` has nothing to emit yet. The stream is **hot** with **no replay**. Late subscribers miss past chunks. Chunk boundaries are not protocol frames; length prefixes, CRC, COBS, and similar framing stay in application code. Re-encoding a `receive$` chunk with `TextEncoder` does **not** recover the original wire bytes.
 
 ### `terminalText$: Observable<string>`
 
@@ -336,7 +341,7 @@ The same UTF-8 stream split into **complete lines** using `\n`, `\r\n`, and a lo
 
 ### `send$(data: string | Uint8Array): Observable<void>`
 
-Enqueues a payload for ordered transmission. The bytes are fixed when the Observable is subscribed, not when `send$()` is called. Strings are UTF-8 encoded through a shared `TextEncoder` at that moment. `Uint8Array` values are copied then and written unchanged (binary **send** only — there is no matching binary receive API). Mutating the caller's buffer after subscribe does not change a queued write. Each subscription snapshots independently. Concurrent `send$` calls are serialised in call order by an internal FIFO queue. Write failures are normalised to `SerialError` with `SerialErrorCode.WRITE_FAILED` and delivered to the subscriber only. Calling `send$` while not `'connected'` fails fast with `SerialErrorCode.PORT_NOT_OPEN`. That failure is not emitted on `errors$` either. **Runs when subscribed.** Unsubscribing while a send is still queued (including via `takeUntil` or `timeout`) skips that write. Unsubscribing after `writer.write()` has started stops only `next` / `error` / `complete`; the in-flight write is not aborted. `disconnect$`, `dispose()`, and a `connect$` that is about to become `'connected'` drop sends that have not started. Those subscribers error with `PORT_NOT_OPEN`, and that failure is not emitted on `errors$`. The in-flight write is not aborted; the next `send$` waits for it, so the writes do not overlap. See [Supported data](#supported-data-text--binary--charset). The future write-timeout and abort contract is in [`send$()` write timeout and abort — design decision](./send-timeout-abort-design.md) ([#657](https://github.com/gurezo/web-serial-rxjs/issues/657)). Current `send$` behavior in this release is unchanged.
+Enqueues a payload for ordered transmission. The bytes are fixed when the Observable is subscribed, not when `send$()` is called. Strings are UTF-8 encoded through a shared `TextEncoder` at that moment. `Uint8Array` values are copied then and written unchanged. Matching receive is `receiveBytes$`. Mutating the caller's buffer after subscribe does not change a queued write. Each subscription snapshots independently. Concurrent `send$` calls are serialised in call order by an internal FIFO queue. Write failures are normalised to `SerialError` with `SerialErrorCode.WRITE_FAILED` and delivered to the subscriber only. Calling `send$` while not `'connected'` fails fast with `SerialErrorCode.PORT_NOT_OPEN`. That failure is not emitted on `errors$` either. **Runs when subscribed.** Unsubscribing while a send is still queued (including via `takeUntil` or `timeout`) skips that write. Unsubscribing after `writer.write()` has started stops only `next` / `error` / `complete`; the in-flight write is not aborted. `disconnect$`, `dispose()`, and a `connect$` that is about to become `'connected'` drop sends that have not started. Those subscribers error with `PORT_NOT_OPEN`, and that failure is not emitted on `errors$`. The in-flight write is not aborted; the next `send$` waits for it, so the writes do not overlap. See [Supported data](#supported-data-text--binary--charset). The future write-timeout and abort contract is in [`send$()` write timeout and abort — design decision](./send-timeout-abort-design.md) ([#657](https://github.com/gurezo/web-serial-rxjs/issues/657)). Current `send$` behavior in this release is unchanged.
 
 ## SerialError / SerialErrorCode
 

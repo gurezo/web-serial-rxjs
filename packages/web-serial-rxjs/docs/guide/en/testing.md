@@ -8,7 +8,7 @@ Parent: [#535](https://github.com/gurezo/web-serial-rxjs/issues/535) · Issue: [
 
 | Item | Decision |
 | --- | --- |
-| Fake purpose | Drive the `SerialSession` surface (`state$`, `errors$`, `receive$`, `lines$`, `send$`, …) for app tests |
+| Fake purpose | Drive the `SerialSession` surface (`state$`, `errors$`, `receive$`, `receiveBytes$`, `lines$`, `send$`, …) for app tests |
 | Web Serial API | **Not** mocked or emulated |
 | npm package | **Not included** — Fake is **not** an export of `@gurezo/web-serial-rxjs` |
 | How to use | Copy the helper below into your test tree, or keep an equivalent local Fake |
@@ -70,6 +70,7 @@ export type FakeSerialSessionHandle = {
   readonly sent: readonly SerialPayload[];
   setState(state: SerialSessionState): void;
   emitReceive(chunk: string): void;
+  emitReceiveBytes(chunk: Uint8Array): void;
   emitLine(line: string): void;
   emitError(error: SerialError): void;
   failNextConnect(error?: SerialError): void;
@@ -83,6 +84,7 @@ export function createFakeSerialSession(): FakeSerialSessionHandle {
   });
   const errorsSubject = new Subject<SerialError>();
   const receiveSubject = new Subject<string>();
+  const receiveBytesSubject = new Subject<Uint8Array>();
   const linesSubject = new Subject<string>();
   const terminalTextSubject = new BehaviorSubject<string>('');
 
@@ -94,6 +96,7 @@ export function createFakeSerialSession(): FakeSerialSessionHandle {
     state$: stateSubject.asObservable(),
     errors$: errorsSubject.asObservable(),
     receive$: receiveSubject.asObservable(),
+    receiveBytes$: receiveBytesSubject.asObservable(),
     lines$: linesSubject.asObservable(),
     terminalText$: terminalTextSubject.asObservable(),
 
@@ -152,6 +155,9 @@ export function createFakeSerialSession(): FakeSerialSessionHandle {
       receiveSubject.next(chunk);
       terminalTextSubject.next(terminalTextSubject.value + chunk);
     },
+    emitReceiveBytes(chunk) {
+      receiveBytesSubject.next(chunk);
+    },
     emitLine(line) {
       linesSubject.next(line);
     },
@@ -191,7 +197,7 @@ export function createFakeSerialSession(): FakeSerialSessionHandle {
 | `session` | Inject into app code typed as `SerialSession` |
 | `sent` | Assert payloads passed to `send$` |
 | `setState` | Force an arbitrary lifecycle state |
-| `emitReceive` / `emitLine` | Push chunks / lines (independent streams) |
+| `emitReceive` / `emitReceiveBytes` / `emitLine` | Push text chunks / wire bytes / lines (independent streams) |
 | `emitError` | Push a `SerialError` on `errors$` |
 | `failNextConnect` / `failNextSend` | Make the next `connect$` / `send$` fail |
 | `simulateDeviceDisconnect` | Drop to `idle` and emit `CONNECTION_LOST` (by default) |

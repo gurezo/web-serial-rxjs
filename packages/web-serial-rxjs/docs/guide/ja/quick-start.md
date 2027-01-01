@@ -4,7 +4,7 @@
 
 標準的な改行区切り（`\n` / `\r\n`）には **`lines$`** を使います。**`receive$`** はデコーダが返す**未フレーミングの UTF-8 チャンク**（デコード済みテキスト。ワイヤ上の生バイトではない）です。ライフサイクル UI には **`state$`** の `state.status` narrowing を優先してください。boolean だけ必要な場合は `state$` から derive してください。**`connect$()`**、**`send$()`**、**`disconnect$()`** の実行タイミングは [命令メソッドの実行（cold Observable）](#命令メソッドの実行cold-observable) を参照してください — 購読したときだけ実行されます。**`dispose()`** は呼び出した時点で破棄を始めます。非推奨の **`dispose$()`** は今までどおり cold です。
 
-`receive$` / `lines$` / `terminalText$` の選び方は [receive$ / lines$ / terminalText$ の選び方](./stream-selection.md) を参照してください。
+`receive$` / `lines$` / `terminalText$` / `receiveBytes$` の選び方は [選び方](./stream-selection.md) を参照してください。
 
 ## 利用条件
 

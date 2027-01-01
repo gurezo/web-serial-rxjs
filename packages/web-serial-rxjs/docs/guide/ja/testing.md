@@ -8,7 +8,7 @@ Parent: [#535](https://github.com/gurezo/web-serial-rxjs/issues/535) · Issue: [
 
 | 項目 | 判断 |
 | --- | --- |
-| Fake の目的 | アプリテスト向けに `SerialSession` 面（`state$` / `errors$` / `receive$` / `lines$` / `send$` など）を駆動する |
+| Fake の目的 | アプリテスト向けに `SerialSession` 面（`state$` / `errors$` / `receive$` / `receiveBytes$` / `lines$` / `send$` など）を駆動する |
 | Web Serial API | **モック・再現しない** |
 | npm パッケージ | **同梱しない** — Fake は `@gurezo/web-serial-rxjs` の export ではない |
 | 使い方 | 下のヘルパーをテストツリーへコピーするか、同等の Fake をアプリ側で定義する |
@@ -70,6 +70,7 @@ export type FakeSerialSessionHandle = {
   readonly sent: readonly SerialPayload[];
   setState(state: SerialSessionState): void;
   emitReceive(chunk: string): void;
+  emitReceiveBytes(chunk: Uint8Array): void;
   emitLine(line: string): void;
   emitError(error: SerialError): void;
   failNextConnect(error?: SerialError): void;
@@ -83,6 +84,7 @@ export function createFakeSerialSession(): FakeSerialSessionHandle {
   });
   const errorsSubject = new Subject<SerialError>();
   const receiveSubject = new Subject<string>();
+  const receiveBytesSubject = new Subject<Uint8Array>();
   const linesSubject = new Subject<string>();
   const terminalTextSubject = new BehaviorSubject<string>('');
 
@@ -94,6 +96,7 @@ export function createFakeSerialSession(): FakeSerialSessionHandle {
     state$: stateSubject.asObservable(),
     errors$: errorsSubject.asObservable(),
     receive$: receiveSubject.asObservable(),
+    receiveBytes$: receiveBytesSubject.asObservable(),
     lines$: linesSubject.asObservable(),
     terminalText$: terminalTextSubject.asObservable(),
 
@@ -152,6 +155,9 @@ export function createFakeSerialSession(): FakeSerialSessionHandle {
       receiveSubject.next(chunk);
       terminalTextSubject.next(terminalTextSubject.value + chunk);
     },
+    emitReceiveBytes(chunk) {
+      receiveBytesSubject.next(chunk);
+    },
     emitLine(line) {
       linesSubject.next(line);
     },
@@ -191,7 +197,7 @@ export function createFakeSerialSession(): FakeSerialSessionHandle {
 | `session` | `SerialSession` 型のアプリコードへ注入 |
 | `sent` | `send$` に渡したペイロードを検証 |
 | `setState` | 任意のライフサイクル状態を強制 |
-| `emitReceive` / `emitLine` | チャンク / 行を投入（独立ストリーム） |
+| `emitReceive` / `emitReceiveBytes` / `emitLine` | テキストチャンク / ワイヤバイト / 行を投入（独立ストリーム） |
 | `emitError` | `errors$` へ `SerialError` を通知 |
 | `failNextConnect` / `failNextSend` | 次の `connect$` / `send$` を失敗させる |
 | `simulateDeviceDisconnect` | `idle` へ戻し、既定では `CONNECTION_LOST` を通知 |
