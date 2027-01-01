@@ -58,6 +58,108 @@ describe('createReadPump', () => {
     await pump.stop();
   });
 
+  it('copies wire bytes to onBytes before decoding', async () => {
+    const { stream, controller } = makeStream();
+    const port = makePort({ readable: stream });
+    const byteChunks: Uint8Array[] = [];
+    const textChunks: string[] = [];
+
+    const pump = createReadPump(port, {
+      onBytes: (bytes) => byteChunks.push(bytes),
+      onChunk: (text) => textChunks.push(text),
+      onError: vi.fn(),
+    });
+    pump.start();
+
+    const encoded = new TextEncoder().encode('hello');
+    controller.enqueue(encoded);
+    await flushMicrotasks();
+
+    expect(byteChunks).toHaveLength(1);
+    expect(Array.from(byteChunks[0] ?? [])).toEqual(Array.from(encoded));
+    expect(byteChunks[0]).not.toBe(encoded);
+    expect(textChunks).toEqual(['hello']);
+
+    await pump.stop();
+  });
+
+  it('forwards invalid UTF-8 bytes unchanged while decoding replacement text', async () => {
+    const { stream, controller } = makeStream();
+    const port = makePort({ readable: stream });
+    const byteChunks: Uint8Array[] = [];
+    const textChunks: string[] = [];
+    const invalid = new Uint8Array([0xff, 0xfe, 0xfd]);
+
+    const pump = createReadPump(port, {
+      onBytes: (bytes) => byteChunks.push(bytes),
+      onChunk: (text) => textChunks.push(text),
+      onError: vi.fn(),
+    });
+    pump.start();
+
+    controller.enqueue(invalid);
+    await flushMicrotasks();
+
+    expect(byteChunks).toHaveLength(1);
+    expect(Array.from(byteChunks[0] ?? [])).toEqual([0xff, 0xfe, 0xfd]);
+    expect(textChunks.join('')).toContain('\uFFFD');
+
+    await pump.stop();
+  });
+
+  it('emits split multi-byte bytes even when the decoder yields no text yet', async () => {
+    const { stream, controller } = makeStream();
+    const port = makePort({ readable: stream });
+    const byteChunks: Uint8Array[] = [];
+    const textChunks: string[] = [];
+    const encoded = new TextEncoder().encode('あ');
+
+    const pump = createReadPump(port, {
+      onBytes: (bytes) => byteChunks.push(bytes),
+      onChunk: (text) => textChunks.push(text),
+      onError: vi.fn(),
+    });
+    pump.start();
+
+    controller.enqueue(encoded.slice(0, 1));
+    await flushMicrotasks();
+
+    expect(byteChunks).toHaveLength(1);
+    expect(Array.from(byteChunks[0] ?? [])).toEqual([encoded[0]]);
+    expect(textChunks).toEqual([]);
+
+    controller.enqueue(encoded.slice(1));
+    await flushMicrotasks();
+
+    expect(byteChunks).toHaveLength(2);
+    expect(Array.from(byteChunks[1] ?? [])).toEqual(Array.from(encoded.slice(1)));
+    expect(textChunks.join('')).toBe('あ');
+
+    await pump.stop();
+  });
+
+  it('keeps decoded text stable when an onBytes subscriber mutates the copy', async () => {
+    const { stream, controller } = makeStream();
+    const port = makePort({ readable: stream });
+    const textChunks: string[] = [];
+
+    const pump = createReadPump(port, {
+      onBytes: (bytes) => {
+        bytes[0] = 0x00;
+      },
+      onChunk: (text) => textChunks.push(text),
+      onError: vi.fn(),
+    });
+    pump.start();
+
+    controller.enqueue(new TextEncoder().encode('A'));
+    await flushMicrotasks();
+
+    expect(textChunks).toEqual(['A']);
+
+    await pump.stop();
+  });
+
   it('joins multi-byte characters split across chunk boundaries', async () => {
     const { stream, controller } = makeStream();
     const port = makePort({ readable: stream });

@@ -45,6 +45,7 @@ const CANONICAL_SESSION_KEYS = [
   'errors$',
   'lines$',
   'receive$',
+  'receiveBytes$',
   'send$',
   'state$',
   'terminalText$',

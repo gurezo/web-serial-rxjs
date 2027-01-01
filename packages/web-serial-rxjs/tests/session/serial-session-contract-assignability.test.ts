@@ -33,6 +33,7 @@ function createMinimalFakeSerialSession(
     state$: of(idle),
     errors$: EMPTY as Observable<SerialError>,
     receive$: EMPTY,
+    receiveBytes$: EMPTY,
     terminalText$: of(''),
     lines$: EMPTY,
     connect$: () => EMPTY,
@@ -65,6 +66,7 @@ describe('SerialSession contract assignability (Issue #536)', () => {
     expect(session.state$).toBeDefined();
     expect(session.errors$).toBeDefined();
     expect(session.receive$).toBeDefined();
+    expect(session.receiveBytes$).toBeDefined();
     expect(session.terminalText$).toBeDefined();
     expect(session.lines$).toBeDefined();
   });

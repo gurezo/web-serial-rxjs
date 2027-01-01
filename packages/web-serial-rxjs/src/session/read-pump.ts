@@ -137,7 +137,9 @@ export function createReadPump(
           // the ReadableStream later reuses the original view.
           const bytes = new Uint8Array(value);
           onBytes?.(bytes);
-          const text = decoder.decode(bytes, { stream: true });
+          // Decode the original read so a subscriber mutating the copy
+          // cannot change the text path.
+          const text = decoder.decode(value, { stream: true });
           if (text.length > 0) {
             onChunk(text);
           }
