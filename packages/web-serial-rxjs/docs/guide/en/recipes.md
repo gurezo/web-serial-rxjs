@@ -23,7 +23,7 @@ Parent: [#555](https://github.com/gurezo/web-serial-rxjs/issues/555) · Issue: [
 | [Command / Response](#command--response) | `lines$` / `receive$`, `send$` | [Request / Response](./request-response.md) |
 | [Timeout](#timeout) | RxJS `timeout` on `connect$` / waits | [Timeout / cancel / retry – Connect timeout](./timeout-cancel-retry.md#connect-timeout) |
 | [Cancellation](#cancellation) | `takeUntil`, unsubscribe, teardown | [Timeout / cancel / retry – Cancel](./timeout-cancel-retry.md#cancel-with) |
-| [Reconnect policy](#reconnect-policy) | `state$`, `connect$`, new session after `dispose()` | [Timeout / cancel / retry – disposed](./timeout-cancel-retry.md#do-not-reconnect-after) · [Advanced Usage – Reconnect](./advanced-usage.md#reconnect-on-fatal-error) |
+| [Reconnect policy](#reconnect-policy) | `state$`, `connect$`, new session after `dispose()` | [Timeout / cancel / retry – disposed](./timeout-cancel-retry.md#do-not-reconnect-after) · [Advanced Usage – Reconnect](./advanced-usage.md#reconnect-on-fatal-error) · [Deferred previously granted reconnect](./getports-reconnect-design.md) |
 | [Fake SerialSession testing](#fake-serialsession-testing) | Fake implementing `SerialSession` | [Hardware-free testing](./testing.md) |
 | [Binary send with `Uint8Array`](#binary-send-with-uint8array) | `send$(Uint8Array)` | [Supported data](./concepts.md#supported-data-text-binary--charset) |
 | [Binary receive with `receiveBytes$`](#binary-receive-with-receivebytes) | `receiveBytes$` | [Stream selection](./stream-selection.md) · [Supported data](./concepts.md#supported-data-text-binary--charset) |
@@ -91,7 +91,7 @@ Parent: [#555](https://github.com/gurezo/web-serial-rxjs/issues/555) · Issue: [
 | **APIs** | `state$`, `connect$`, `errors$`; **new** `SerialSession` after `dispose()` |
 | **Good for** | App-owned limited retry / manual reconnect after recoverable failures |
 | **Not for** | Core auto-reconnect; reconnecting a disposed session; infinite retry loops |
-| **Details** | [Do not reconnect after `disposed`](./timeout-cancel-retry.md#do-not-reconnect-after) · [Reconnect on fatal error](./advanced-usage.md#reconnect-on-fatal-error) · [What to retry](./timeout-cancel-retry.md#what-to-retry-and-what-to-avoid) |
+| **Details** | [Do not reconnect after `disposed`](./timeout-cancel-retry.md#do-not-reconnect-after) · [Reconnect on fatal error](./advanced-usage.md#reconnect-on-fatal-error) · [What to retry](./timeout-cancel-retry.md#what-to-retry-and-what-to-avoid) · [Deferred previously granted reconnect](./getports-reconnect-design.md) |
 
 ### Fake `SerialSession` testing
 

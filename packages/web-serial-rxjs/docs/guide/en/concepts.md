@@ -296,7 +296,7 @@ This check is **not** a compatibility or official-support guarantee — see [Bro
 
 ### `connect$(): Observable<void>`
 
-Opens a user-selected serial port and starts the internal read pump. Completes on success; on failure the error goes to the subscriber only (not `errors$`). Transitions `idle → connecting → connected`. **Runs when subscribed.** Unsubscribing during `'connecting'` abandons that attempt. A port the abandoned attempt already opened is closed, and a later `connect$()` does not share its `requestPort` or `open`.
+Opens a user-selected serial port and starts the internal read pump. Completes on success; on failure the error goes to the subscriber only (not `errors$`). Transitions `idle → connecting → connected`. **Runs when subscribed.** Unsubscribing during `'connecting'` abandons that attempt. A port the abandoned attempt already opened is closed, and a later `connect$()` does not share its `requestPort` or `open`. Every call still uses `navigator.serial.requestPort()`. Reconnect to previously granted ports via `getPorts()` is deferred in v5.x — [design decision](./getports-reconnect-design.md).
 
 ### `disconnect$(): Observable<void>`
 

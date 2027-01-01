@@ -8,7 +8,7 @@ Parent: [#535](https://github.com/gurezo/web-serial-rxjs/issues/535) · Issue: [
 
 | 項目 | 判断 |
 | --- | --- |
-| コア API | **自動再接続・自動再試行は追加しない** |
+| コア API | **自動再接続・自動再試行は追加しない。** 許可済みポートへの `getPorts()` 再接続も v5.x では見送り — [設計判断](./getports-reconnect-design.md) |
 | npm パッケージ | 下記ヘルパーは **公開 export ではない** |
 | 使い方 | パターンをアプリへコピーするか、同等のローカルヘルパーを置く |
 | リポジトリ参照 | [`tests/helpers/timeout-cancel-retry-recipes.ts`](https://github.com/gurezo/web-serial-rxjs/blob/main/packages/web-serial-rxjs/tests/helpers/timeout-cancel-retry-recipes.ts)（CI 用の例） |
@@ -287,3 +287,4 @@ pnpm --filter @gurezo/web-serial-rxjs exec vitest run tests/session/timeout-canc
 - [実機なしテスト](./testing.md) — Fake `SerialSession`
 - [トラブルシューティング](./troubleshooting.md) — ポート選択キャンセル、よくある失敗、[エラー Recovery Matrix](./troubleshooting.md#エラー-recovery-matrix)
 - [`send$()` 書き込みタイムアウトと中断 — 設計判断](./send-timeout-abort-design.md) — `signal` / `timeoutMs` 契約
+- [許可済みポートへの再接続 — 設計判断](./getports-reconnect-design.md) — `getPorts()` 再接続の見送り

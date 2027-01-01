@@ -8,7 +8,7 @@ Parent: [#535](https://github.com/gurezo/web-serial-rxjs/issues/535) · Issue: [
 
 | Item | Decision |
 | --- | --- |
-| Core API | **No** built-in auto-reconnect / auto-retry |
+| Core API | **No** built-in auto-reconnect / auto-retry. Reconnect to previously granted ports via `getPorts()` is also deferred in v5.x — [design decision](./getports-reconnect-design.md) |
 | npm package | Helpers below are **not** published exports |
 | How to use | Copy the patterns into your app, or keep a local helper |
 | Repo reference | [`tests/helpers/timeout-cancel-retry-recipes.ts`](https://github.com/gurezo/web-serial-rxjs/blob/main/packages/web-serial-rxjs/tests/helpers/timeout-cancel-retry-recipes.ts) (CI examples only) |
@@ -287,3 +287,4 @@ Drive failures with the Fake from [Hardware-free testing](./testing.md) (`failNe
 - [Hardware-free testing](./testing.md) — Fake `SerialSession`
 - [Troubleshooting](./troubleshooting.md) — port picker cancel, common failures, and [Error Recovery Matrix](./troubleshooting.md#error-recovery-matrix)
 - [`send$()` write timeout and abort — design decision](./send-timeout-abort-design.md) — `signal` / `timeoutMs` contract
+- [Previously granted port reconnect — design decision](./getports-reconnect-design.md) — deferred `getPorts()` reconnect
