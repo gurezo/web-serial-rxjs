@@ -88,7 +88,7 @@ session.connect$().subscribe({
 2. After **`dispose()`**, the session is permanent. Create a **new** `createSerialSession()` — do not reuse the disposed instance.
 3. Do not call `connect$` while already `'connecting'` or `'connected'` (`PORT_ALREADY_OPEN`).
 
-**Fix:** Drive UI from `state$`. For baud-rate changes or full teardown, `dispose()` then create a new session. See [Quick Start – Disconnect / Dispose](./quick-start.md#disconnect), [Framework session lifecycle](./framework-session-lifecycle.md), and [Advanced Usage – recovery](./advanced-usage.md).
+**Fix:** Drive UI from `state$`. For baud-rate changes or full teardown, `dispose()` then create a new session. Reconnect still shows the port picker on `connect$()`. Reconnect to previously granted ports via `getPorts()` is deferred in v5.x — [design decision](./getports-reconnect-design.md). See [Quick Start – Disconnect / Dispose](./quick-start.md#disconnect), [Framework session lifecycle](./framework-session-lifecycle.md), and [Advanced Usage – recovery](./advanced-usage.md).
 
 ## Inspecting SerialError
 
@@ -206,6 +206,7 @@ Please include:
 - [API concepts and design notes](./concepts.md)
 - [Error Recovery Matrix](#error-recovery-matrix) — per-code reconnect / dispose guidance
 - [Advanced Usage](./advanced-usage.md)
+- [Previously granted port reconnect — design decision](./getports-reconnect-design.md) — deferred `getPorts()` reconnect
 - [English Guide index](./README.md) · [日本語 Guide 索引](../ja/README.md)
 - [Documentation home](https://gurezo.net/web-serial-rxjs/)
 - [Examples](https://gurezo.net/web-serial-rxjs/examples/)

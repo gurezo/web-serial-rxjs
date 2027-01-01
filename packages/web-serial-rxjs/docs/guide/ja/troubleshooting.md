@@ -88,7 +88,7 @@ session.connect$().subscribe({
 2. **`dispose()`** 後はセッションは永久破棄です。**新しい** `createSerialSession()` を作り、破棄済みインスタンスは使わない。
 3. すでに `'connecting'` / `'connected'` のときに `connect$` を呼ぶと `PORT_ALREADY_OPEN` になります。
 
-**対処:** UI は `state$` から駆動する。baud rate 変更や完全破棄では `dispose()` のあと新規 session を作る。[クイックスタート – 切断 / 破棄](./quick-start.md#切断する)、[Framework 別 session ライフサイクル](./framework-session-lifecycle.md)、[高度な使用方法](./advanced-usage.md) を参照。
+**対処:** UI は `state$` から駆動する。baud rate 変更や完全破棄では `dispose()` のあと新規 session を作る。再接続でも `connect$()` はポート選択ダイアログを再度出します。許可済みポートへの `getPorts()` 再接続は v5.x では見送りです — [設計判断](./getports-reconnect-design.md)。[クイックスタート – 切断 / 破棄](./quick-start.md#切断する)、[Framework 別 session ライフサイクル](./framework-session-lifecycle.md)、[高度な使用方法](./advanced-usage.md) を参照。
 
 ## SerialError の確認
 
@@ -206,6 +206,7 @@ flowchart TD
 - [概念と設計メモ](./concepts.md)
 - [エラー Recovery Matrix](#エラー-recovery-matrix) — コード別の再接続 / dispose 指針
 - [高度な使用方法](./advanced-usage.md)
+- [許可済みポートへの再接続 — 設計判断](./getports-reconnect-design.md) — `getPorts()` 再接続の見送り
 - [日本語 Guide 索引](./README.md) · [English Guide index](../en/README.md)
 - [ドキュメントホーム](https://gurezo.net/web-serial-rxjs/)
 - [Examples](https://gurezo.net/web-serial-rxjs/examples/)

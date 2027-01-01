@@ -296,7 +296,7 @@ createSerialUi(session);
 
 ### `connect$(): Observable<void>`
 
-ユーザーが選択したシリアルポートをオープンし、内部の read pump を起動します。成功時は complete し、失敗時はその subscriber にだけエラーを流します（`errors$` には出しません）。状態遷移は `idle → connecting → connected`。**購読により実行されます。** `'connecting'` 中にこの購読を解除すると、その試行は破棄されます。破棄された試行がすでにポートを開いていればそのポートは閉じ、次の `connect$()` とは `requestPort` も `open` も共有しません。
+ユーザーが選択したシリアルポートをオープンし、内部の read pump を起動します。成功時は complete し、失敗時はその subscriber にだけエラーを流します（`errors$` には出しません）。状態遷移は `idle → connecting → connected`。**購読により実行されます。** `'connecting'` 中にこの購読を解除すると、その試行は破棄されます。破棄された試行がすでにポートを開いていればそのポートは閉じ、次の `connect$()` とは `requestPort` も `open` も共有しません。毎回 `navigator.serial.requestPort()` でポートを選びます。許可済みポートへの `getPorts()` 再接続は v5.x では見送りです — [設計判断](./getports-reconnect-design.md)。
 
 ### `disconnect$(): Observable<void>`
 

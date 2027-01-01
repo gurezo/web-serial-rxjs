@@ -53,6 +53,7 @@ export const GUIDE_PAGE_PATHS = [
   'timeout-cancel-retry.html',
   'binary-receive-design.html',
   'send-timeout-abort-design.html',
+  'getports-reconnect-design.html',
   'testing.html',
   'concepts.html',
   'troubleshooting.html',
@@ -91,7 +92,11 @@ export const GUIDE_NAV_SECTIONS = {
     },
     {
       title: 'Design notes (unimplemented)',
-      pages: ['binary-receive-design.html', 'send-timeout-abort-design.html'],
+      pages: [
+        'binary-receive-design.html',
+        'send-timeout-abort-design.html',
+        'getports-reconnect-design.html',
+      ],
     },
     {
       title: 'Project',
@@ -132,7 +137,11 @@ export const GUIDE_NAV_SECTIONS = {
     },
     {
       title: '設計メモ（未実装）',
-      pages: ['binary-receive-design.html', 'send-timeout-abort-design.html'],
+      pages: [
+        'binary-receive-design.html',
+        'send-timeout-abort-design.html',
+        'getports-reconnect-design.html',
+      ],
     },
     {
       title: 'Project',

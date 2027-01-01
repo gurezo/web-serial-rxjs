@@ -40,6 +40,7 @@ Generated API docs and the conceptual notes used while adopting the library.
 | **[API concepts and design notes](./concepts.md)** | Options, error codes, type tables, swappable `SerialSession` contract, [supported data](./concepts.md#supported-data-text--binary--charset) |
 | **[Binary receive API — design decision](./binary-receive-design.md)** | Design record for additive `receiveBytes$` |
 | **[`send$()` write timeout and abort — design decision](./send-timeout-abort-design.md)** | Write, queue, and port contract after timeout / abort |
+| **[Previously granted port reconnect — design decision](./getports-reconnect-design.md)** | Deferral record for `getPorts()` reconnect |
 
 ## Project
 

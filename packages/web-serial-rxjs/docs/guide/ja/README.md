@@ -40,6 +40,7 @@ canonical なドキュメント構成は [ARCHITECTURE.ja.md](https://github.com
 | **[API の概念と設計メモ](./concepts.md)** | オプション・エラーコード・型の表形式補足、差し替え可能な `SerialSession` 契約、[対応範囲](./concepts.md#対応範囲テキスト--バイナリ--文字コード) |
 | **[バイナリ受信 API — 設計判断](./binary-receive-design.md)** | 加算的 `receiveBytes$` の設計記録 |
 | **[`send$()` 書き込みタイムアウトと中断 — 設計判断](./send-timeout-abort-design.md)** | timeout / abort 後の書き込み・キュー・ポート契約 |
+| **[許可済みポートへの再接続 — 設計判断](./getports-reconnect-design.md)** | `getPorts()` 再接続の見送り記録 |
 
 ## Project
 
