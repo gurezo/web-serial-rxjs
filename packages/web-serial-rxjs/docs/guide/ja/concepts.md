@@ -19,6 +19,7 @@
 | バイナリ受信 | `receiveBytes$` — デコード前のワイヤ `Uint8Array` チャンク（未フレーミング） |
 | UTF-8 以外の文字コード（例: Shift_JIS） | **非対応** — `receiveBytes$` のバイトをアプリ側でデコードする |
 | 特定プロトコル（Modbus RTU / COBS / SLIP / 独自バイナリフレーム） | **利用側で実装** — `receiveBytes$` 上でフレーミングするか、本ライブラリ外で扱う |
+| 制御信号（DTR / RTS 等） | **非対応** — v5.x では見送り。[設計判断](./signals-async-dispose-design.md) |
 
 用途から `receive$` / `lines$` / `terminalText$` / `receiveBytes$` を選ぶ手順は [receive$ / lines$ / terminalText$ の選び方](./stream-selection.md) を参照してください。
 
@@ -310,7 +311,7 @@ read pump を停止してポートを閉じます。すでに idle の場合も�
 
 `'connecting'` で `open()` 開始後は、そのポートの解放が終わってから resolve します。`open()` 前（`requestPort()` 待ちを含む）は待たずに resolve します。ポート選択ダイアログは閉じず、その後に選ばれたポートは開きません。
 
-dispose 後の `connect$` と `send$` は `SerialErrorCode.SESSION_DISPOSED` で失敗します。`disconnect$` は即 complete します。baud rate 変更時の session 作り替えなどでは、破棄したインスタンスを再利用せず新しい `SerialSession` を作成してください。
+dispose 後の `connect$` と `send$` は `SerialErrorCode.SESSION_DISPOSED` で失敗します。`disconnect$` は即 complete します。baud rate 変更時の session 作り替えなどでは、破棄したインスタンスを再利用せず新しい `SerialSession` を作成してください。`[Symbol.asyncDispose]` は v5.x では見送りです — [設計判断](./signals-async-dispose-design.md)。
 
 ### `dispose$(): Observable<void>`
 

@@ -366,7 +366,7 @@ A usage audit ([#437](https://github.com/gurezo/web-serial-rxjs/issues/437)) fou
 | Library production code | No `getCurrentPort()` callers |
 | Example apps | Test mocks only |
 | Device identification alternative | `state.portInfo` after `state$` narrowing (canonical) |
-| Signals (DTR/RTS, etc.) | No replacement API yet (future feature addition) |
+| Signals (DTR/RTS, etc.) | No replacement API. Deferred in v5.x — [design decision](./signals-async-dispose-design.md) |
 
 ### Old pattern (removed)
 
@@ -391,13 +391,13 @@ session.state$.subscribe((state) => {
 
 ### Native Web Serial operations (signals, etc.)
 
-Operations such as `getSignals()` / `setSignals()` that previously required a raw port have no `SerialSession` replacement yet. If you need them, open a separate issue to propose first-class APIs.
+Operations such as `getSignals()` / `setSignals()` that previously required a raw port have no `SerialSession` replacement. Control-signal APIs are deferred in v5.x — [design decision](./signals-async-dispose-design.md).
 
 ### Migration checklist
 
 - [ ] Remove all `getCurrentPort()` calls.
 - [ ] Use `state$` narrowed on `SerialSessionStatus.Connected` and read `state.portInfo` for device identification.
-- [ ] If you depend on signals or other native operations, request a dedicated API via an issue.
+- [ ] If you depend on signals or other native operations, read the [design decision](./signals-async-dispose-design.md).
 
 ---
 

@@ -17,7 +17,7 @@ Parent: [#585](https://github.com/gurezo/web-serial-rxjs/issues/585) · Issue: [
 
 During `'connecting'`, if `open()` has started, `dispose()` resolves only after that port is released. If `open()` has not started, including while `requestPort()` is pending, it resolves without waiting. The port picker is not dismissed, and a port selected afterward is not opened.
 
-For the formal API definitions, see [API concepts – SerialSession](./concepts.md#serialsession) (`disconnect$` / `dispose` sections).
+For the formal API definitions, see [API concepts – SerialSession](./concepts.md#serialsession) (`disconnect$` / `dispose` sections). `[Symbol.asyncDispose]` is deferred in v5.x — [design decision](./signals-async-dispose-design.md).
 
 ### When to call disconnect$()
 

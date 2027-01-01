@@ -113,7 +113,7 @@ await session.dispose();
 - `port.close()` の失敗では Promise は reject しません。想定外の teardown 失敗だけ `SerialError` で reject します。
 - 2 回目の `dispose()` も、後から購読した `dispose$()` も、進行中の同じ解放完了を待ちます。
 - `'connecting'` で `open()` 開始後は、`dispose()` も購読した `dispose$()` も、そのポートの解放が終わってから resolve します。`open()` 前（`requestPort()` 待ちを含む）は待たずに resolve します。ポート選択ダイアログは閉じず、その後に選ばれたポートは開きません。
-- `[Symbol.asyncDispose]` はこのリリースには含まれません。
+- `[Symbol.asyncDispose]` はこのリリースには含まれません。v5.x でも見送りです — [設計判断](./signals-async-dispose-design.md)。
 
 ## 削除した deprecated API
 

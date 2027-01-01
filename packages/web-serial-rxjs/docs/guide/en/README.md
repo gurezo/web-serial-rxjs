@@ -41,6 +41,7 @@ Generated API docs and the conceptual notes used while adopting the library.
 | **[Binary receive API — design decision](./binary-receive-design.md)** | Design record for additive `receiveBytes$` |
 | **[`send$()` write timeout and abort — design decision](./send-timeout-abort-design.md)** | Write, queue, and port contract after timeout / abort |
 | **[Previously granted port reconnect — design decision](./getports-reconnect-design.md)** | Deferral record for `getPorts()` reconnect |
+| **[Control signals and asyncDispose — design decision](./signals-async-dispose-design.md)** | Deferral record for DTR / RTS and `[Symbol.asyncDispose]` |
 
 ## Project
 
