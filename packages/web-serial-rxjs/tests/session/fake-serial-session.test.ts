@@ -74,6 +74,16 @@ describe('createFakeSerialSession (Issue #537)', () => {
     );
   });
 
+  it('emits wire bytes on receiveBytes$', async () => {
+    const fake = createFakeSerialSession();
+    const chunkPromise = firstValueFrom(fake.session.receiveBytes$);
+    const bytes = new Uint8Array([0x01, 0x02]);
+
+    fake.emitReceiveBytes(bytes);
+
+    await expect(chunkPromise).resolves.toBe(bytes);
+  });
+
   it('emits line data on lines$', async () => {
     const fake = createFakeSerialSession();
     const linePromise = firstValueFrom(fake.session.lines$);

@@ -4,7 +4,7 @@
   <img src="../../../../../assets/icon/web-serial-rxjs-icon.png" alt="web-serial-rxjs プロジェクトアイコン" width="512" />
 </p>
 
-このページは公開 API の**考え方**をまとめたものです。各 `SerialSession` 面の役割、`SerialSessionState` と `state$` の対応、`receive$` / `lines$` / `terminalText$` の使い分け（[選び方](./stream-selection.md)）。**`state$`** が canonical lifecycle source、**`errors$`** がセッション起因のエラーチャネルです。操作の失敗は各 Observable の `error` です。オプション、エラーコード、型の詳細は [API Reference（TypeDoc）](../../api/modules.html) を参照してください。
+このページは公開 API の**考え方**をまとめたものです。各 `SerialSession` 面の役割、`SerialSessionState` と `state$` の対応、`receive$` / `lines$` / `terminalText$` / `receiveBytes$` の使い分け（[選び方](./stream-selection.md)）。**`state$`** が canonical lifecycle source、**`errors$`** がセッション起因のエラーチャネルです。操作の失敗は各 Observable の `error` です。オプション、エラーコード、型の詳細は [API Reference（TypeDoc）](../../api/modules.html) を参照してください。
 
 ## 目次
 
@@ -29,8 +29,8 @@
 
 ## 機能
 
-- **Session 指向のリアクティブ API**: 1 つの `SerialSession` が `state$`（canonical lifecycle discriminated union）/ `errors$`（セッション起因のエラー）/ `receive$` / `lines$` と `connect$` / `disconnect$` / `dispose()` / `send$` を公開
-- **UTF-8 テキストストリーム**: `receive$` は内部でストリーミング `TextDecoder` を用いてデコード済み。マルチバイト文字がチャンクにまたがっても正しく結合されます
+- **Session 指向のリアクティブ API**: 1 つの `SerialSession` が `state$`（canonical lifecycle discriminated union）/ `errors$`（セッション起因のエラー）/ `receive$` / `receiveBytes$` / `lines$` と `connect$` / `disconnect$` / `dispose()` / `send$` を公開
+- **UTF-8 テキストストリーム**: `receive$` は内部でストリーミング `TextDecoder` を用いてデコード済み。マルチバイト文字がチャンクにまたがっても正しく結合されます。ワイヤバイトは `receiveBytes$`
 - **順序保証された送信キュー**: 並行する `send$` 呼び出しも内部キューで FIFO 処理され、呼び出し順に書き込まれます
 - **排他的なエラー通知**: 操作の失敗は `connect$` / `send$` / `disconnect$` の subscriber だけ。接続後の read pump、予期しない切断、`LINE_BUFFER_OVERFLOW` は `errors$`
 - **明示的なライフサイクル**: `state$` は `status` を持つ discriminated union（`idle` / `connecting` / `connected` / `disconnecting` / `unsupported` / `error` / `disposed`）を emit するので、`state.status` で narrowing できます
@@ -49,7 +49,7 @@
 
 ## SerialSession の全体像
 
-`createSerialSession` が返す **SerialSession** だけを使います。公開 API は意図的に小さく、**未フレーミングの UTF-8 デコードチャンク**（ターミナルや `\r` 再描画向け。ワイヤ上の生バイトではない）は **`receive$`**、**改行区切りのログや解析**は **`lines$`** が担当します。ライフサイクル UI には **`state$`** の `state.status` narrowing を優先してください。対応範囲: [対応範囲](./concepts.md#対応範囲テキスト--バイナリ--文字コード)。
+`createSerialSession` が返す **SerialSession** だけを使います。公開 API は意図的に小さく、**未フレーミングの UTF-8 デコードチャンク**（ターミナルや `\r` 再描画向け。ワイヤ上の生バイトではない）は **`receive$`**、**改行区切りのログや解析**は **`lines$`**、**ワイヤバイト**は **`receiveBytes$`** が担当します。ライフサイクル UI には **`state$`** の `state.status` narrowing を優先してください。対応範囲: [対応範囲](./concepts.md#対応範囲テキスト--バイナリ--文字コード)。
 
 | 公開面 | 役割 |
 | --- | --- |
@@ -57,6 +57,7 @@
 | `SerialSessionStatus` | **状態定数** — エクスポートされる const object（例: `SerialSessionStatus.Connected` → `'connected'`）。`state$.status` と比較する。 |
 | `SerialSessionState` | **`state$` の payload 型** — discriminated union。 |
 | `receive$` | **デコード済みテキストチャンク** — UTF-8 テキストを read pump が返すとおりに受け取る（行揃えではない。マルチバイト安全。**ワイヤ上の生バイトではない**）。`\r` 等も保持。**ターミナル風の表示**や `\r` による上書き表示向け。 |
+| `receiveBytes$` | **ワイヤバイト** — デコード前の未フレーミング `Uint8Array` チャンク。hot、replay なし。フレーミングは利用側。 |
 | `terminalText$` | **ターミナル表示向けの累積テキスト** — `receive$` 由来の表示用テキスト。`\r` による上書きを折りたたみつつ通常の改行挙動は維持します。既定ではプレーンテキスト UI 向けに ANSI エスケープを除去します（生データは `receive$`）。ターミナル風ビューへ 1 つの文字列をそのままバインドしたい場合に使います。既定では完了行 10,000 行・文字数 1,048,576 文字まで保持します（`SerialSessionOptions.terminalBuffer` で変更可能）。 |
 | `lines$` | **行単位の受信** — `\n` / `\r\n` / 内部の `\r` など実装に従い 1 行ずつ emit。**ログ・1 行ごとの解析**向け。`\r` をそのまま残す必要がある未フレーミングのターミナル表示には向かない。 |
 | `errors$` | **セッション起因のエラーチャネル** — 接続完了後の read pump エラー、予期しない切断、`LINE_BUFFER_OVERFLOW`。操作の失敗は各 Observable の `error` にだけ出る。 |
@@ -81,7 +82,7 @@
 | `SerialSessionStatus.Error` | `'error'` | 接続まわりの致命エラー。`error` 付き。 |
 | `SerialSessionStatus.Disposed` | `'disposed'` | `dispose()` により永久破棄。すべての Observable が complete。 |
 
-**`receive$` / `lines$` / `terminalText$`:** 用途で選んでください — 改行ログ・パーサ → **`lines$`**、未フレーミングのデコードチャンクやカスタムフレーミング → **`receive$`**、ターミナル風 UI へのバインド → **`terminalText$`**。比較表は [receive$ / lines$ / terminalText$ の選び方](./stream-selection.md)。対応範囲: [対応範囲](./concepts.md#対応範囲テキスト--バイナリ--文字コード)。
+**`receive$` / `lines$` / `terminalText$` / `receiveBytes$`:** 用途で選んでください — 改行ログ・パーサ → **`lines$`**、未フレーミングのデコードチャンクやカスタムフレーミング → **`receive$`**、ターミナル風 UI へのバインド → **`terminalText$`**、ワイヤバイト → **`receiveBytes$`**。比較表は [選び方](./stream-selection.md)。対応範囲: [対応範囲](./concepts.md#対応範囲テキスト--バイナリ--文字コード)。
 
 **UI 用の接続 boolean** — フラグだけ必要な場合は `state$` から derive するか（[高度な使用方法](./advanced-usage.md#接続中フラグ（-narrowing）)）、`state.status === SerialSessionStatus.Connected` で narrowing してください。削除された convenience API は [v4 への移行 – Phase 1 API 削除](./migration-v4.md#phase-1-api-削除) を参照してください。
 

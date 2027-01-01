@@ -6,7 +6,7 @@
 
 Web Serial API を最小限の Session 指向 RxJS 表面でラップする TypeScript ライブラリです。公開 API は単一の `SerialSession` を提供し、`state$`（canonical lifecycle state）/ `errors$`（セッション起因のエラー）/ `receive$` / `lines$` を購読するだけで UI を駆動できます。read loop や送信キューの自前実装は不要です。
 
-**主対象は UTF-8 テキスト通信です。** 受信データは常にストリーミング UTF-8 `TextDecoder` でデコードされます。`receive$` が返すのは**デコード済みテキストチャンク**（行未分割）であり、ワイヤ上の生バイトではありません。バイナリ**送信**（`send$(Uint8Array)`）は対応しますが、バイナリ**受信**・UTF-8 以外の文字コード・プロトコルフレーミング（Modbus / COBS / SLIP など）は対象外です。詳細は下記の [対応範囲](#対応範囲テキスト--バイナリ--文字コード) と [API の概念](https://github.com/gurezo/web-serial-rxjs/blob/main/packages/web-serial-rxjs/docs/guide/ja/concepts.md#対応範囲テキスト--バイナリ--文字コード) を参照してください。
+**主対象は UTF-8 テキスト通信です。** テキスト経路はストリーミング UTF-8 `TextDecoder` でデコードされます。`receive$` が返すのは**デコード済みテキストチャンク**（行未分割）であり、ワイヤ上の生バイトではありません。ワイヤバイトは加算的な `receiveBytes$` で受け取れます。バイナリ**送信**（`send$(Uint8Array)`）は対応します。UTF-8 以外の文字コードとプロトコルフレーミング（Modbus / COBS / SLIP など）は利用側です。詳細は下記の [対応範囲](#対応範囲テキスト--バイナリ--文字コード) と [API の概念](https://github.com/gurezo/web-serial-rxjs/blob/main/packages/web-serial-rxjs/docs/guide/ja/concepts.md#対応範囲テキスト--バイナリ--文字コード) を参照してください。
 
 ## ブラウザサポート
 
@@ -50,11 +50,11 @@ Web Serial API を最小限の Session 指向 RxJS 表面でラップする Type
 | 改行区切りの文字列受信 | `lines$` |
 | `\r` を含むターミナル表示 | `receive$` / `terminalText$` |
 | バイナリ送信 | `send$(Uint8Array)` で対応 |
-| バイナリ受信 | **非対応**（生 `Uint8Array` 受信ストリームなし） |
+| バイナリ受信 | `receiveBytes$`（未フレーミングのワイヤ `Uint8Array` チャンク） |
 | UTF-8 以外の文字コード | **非対応** |
 | 特定プロトコル（Modbus / COBS / SLIP など） | **利用側で実装** |
 
-詳細と将来検討時の設計論点: [API の概念 — 対応範囲](https://github.com/gurezo/web-serial-rxjs/blob/main/packages/web-serial-rxjs/docs/guide/ja/concepts.md#対応範囲テキスト--バイナリ--文字コード)。
+詳細: [API の概念 — 対応範囲](https://github.com/gurezo/web-serial-rxjs/blob/main/packages/web-serial-rxjs/docs/guide/ja/concepts.md#対応範囲テキスト--バイナリ--文字コード)。
 
 ## `receive$` と `lines$`
 

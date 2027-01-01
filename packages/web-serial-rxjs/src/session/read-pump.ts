@@ -14,6 +14,17 @@ import { normalizeSerialError } from './normalize-serial-error';
 type ReadPumpChunkHandler = (text: string) => void;
 
 /**
+ * Callback invoked for every wire chunk the read pump copies before decode.
+ *
+ * The provided `Uint8Array` is a copy of the bytes read from
+ * `port.readable`. Incomplete UTF-8 sequences still reach this callback
+ * even when the streaming decoder emits an empty string.
+ *
+ * @internal
+ */
+type ReadPumpBytesHandler = (bytes: Uint8Array) => void;
+
+/**
  * Callback invoked when the read pump cannot continue.
  *
  * The provided error is always a {@link SerialError}; raw platform errors
@@ -39,6 +50,10 @@ type ReadPumpDoneHandler = () => void;
  */
 export interface ReadPumpOptions {
   onChunk: ReadPumpChunkHandler;
+  /**
+   * Invoked with a copy of each non-empty read **before** UTF-8 decoding.
+   */
+  onBytes?: ReadPumpBytesHandler;
   onError: ReadPumpErrorHandler;
   onDone?: ReadPumpDoneHandler;
 }
@@ -68,10 +83,12 @@ export interface ReadPump {
  *
  * The pump is an implementation detail of the v2 `SerialSession` API: it
  * owns a single `TextDecoder` (with `stream: true`), drives a
- * `reader.read()` loop against `port.readable`, and forwards decoded text
- * to the provided sink. It is **not** subscription-lazy - the `SerialSession`
+ * `reader.read()` loop against `port.readable`, copies each non-empty
+ * chunk for the optional byte sink, then forwards decoded text to the
+ * text sink. It is **not** subscription-lazy - the `SerialSession`
  * starts the pump as soon as `connect$` succeeds so that `receive$`
- * subscribers never miss data because of subscription timing.
+ * and `receiveBytes$` subscribers never miss data because of
+ * subscription timing.
  *
  * Errors are normalized into {@link SerialError} with
  * {@link SerialErrorCode.READ_FAILED} for read-side failures and
@@ -84,7 +101,7 @@ export interface ReadPump {
  */
 export function createReadPump(
   port: SerialPort,
-  { onChunk, onError, onDone }: ReadPumpOptions,
+  { onChunk, onBytes, onError, onDone }: ReadPumpOptions,
 ): ReadPump {
   let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
   let running = false;
@@ -116,6 +133,12 @@ export function createReadPump(
           break;
         }
         if (value && value.byteLength > 0) {
+          // Copy before decode so consumers can retain the buffer even if
+          // the ReadableStream later reuses the original view.
+          const bytes = new Uint8Array(value);
+          onBytes?.(bytes);
+          // Decode the original read so a subscriber mutating the copy
+          // cannot change the text path.
           const text = decoder.decode(value, { stream: true });
           if (text.length > 0) {
             onChunk(text);

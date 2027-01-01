@@ -11,7 +11,7 @@ Parent: [#555](https://github.com/gurezo/web-serial-rxjs/issues/555) · Issue: [
 | Axis | **Communication patterns**, not device brands |
 | Device names | Do **not** treat product names as a compatibility guarantee |
 | New long pages | Prefer **links** to existing Guide / Recipe pages |
-| Binary receive | **Not supported** — see [#635](https://github.com/gurezo/web-serial-rxjs/issues/635) and [Supported data](./concepts.md#supported-data-text-binary--charset) |
+| Binary receive | `receiveBytes$` — unframed wire bytes. Framing stays in the application. See [Supported data](./concepts.md#supported-data-text-binary--charset) |
 
 ## Catalog
 
@@ -26,6 +26,7 @@ Parent: [#555](https://github.com/gurezo/web-serial-rxjs/issues/555) · Issue: [
 | [Reconnect policy](#reconnect-policy) | `state$`, `connect$`, new session after `dispose()` | [Timeout / cancel / retry – disposed](./timeout-cancel-retry.md#do-not-reconnect-after) · [Advanced Usage – Reconnect](./advanced-usage.md#reconnect-on-fatal-error) |
 | [Fake SerialSession testing](#fake-serialsession-testing) | Fake implementing `SerialSession` | [Hardware-free testing](./testing.md) |
 | [Binary send with `Uint8Array`](#binary-send-with-uint8array) | `send$(Uint8Array)` | [Supported data](./concepts.md#supported-data-text-binary--charset) |
+| [Binary receive with `receiveBytes$`](#binary-receive-with-receivebytes) | `receiveBytes$` | [Stream selection](./stream-selection.md) · [Supported data](./concepts.md#supported-data-text-binary--charset) |
 
 ---
 
@@ -107,10 +108,10 @@ Parent: [#555](https://github.com/gurezo/web-serial-rxjs/issues/555) · Issue: [
 | --- | --- |
 | **APIs** | `send$(Uint8Array)` — bytes copied at subscribe and written unchanged |
 | **Good for** | Sending opaque binary payloads the peer already understands |
-| **Not for** | Binary **receive** (no `receiveBytes$` / `Uint8Array` receive stream); Modbus RTU / COBS / SLIP as a library feature |
-| **Details** | [Supported data](./concepts.md#supported-data-text-binary--charset) · design decision [#635](https://github.com/gurezo/web-serial-rxjs/issues/635) |
+| **Not for** | Modbus RTU / COBS / SLIP as a library feature |
+| **Details** | [Supported data](./concepts.md#supported-data-text-binary--charset) · receive with `receiveBytes$` |
 
-Short example (send only; receive remains UTF-8 text):
+Short example (send only):
 
 ```typescript
 import { firstValueFrom } from 'rxjs';
@@ -125,11 +126,24 @@ await firstValueFrom(session.send$(payload));
 
 The library copies the `Uint8Array` when `send$` is subscribed. Changing `payload` after that subscribe does not change the queued write. Changing it before subscribe does, because `send$` is cold.
 
+<a id="binary-receive-with-receivebytes"></a>
+
+### Binary receive with `receiveBytes$`
+
+| | |
+| --- | --- |
+| **APIs** | `receiveBytes$` — unframed wire `Uint8Array` chunks taken before decode |
+| **Good for** | Preserving invalid UTF-8, application-framed binary protocols, application-side charset decoding |
+| **Not for** | Expecting Modbus RTU / COBS / SLIP inside core; treating chunk boundaries as frames |
+| **Details** | [Stream selection](./stream-selection.md) · [Supported data](./concepts.md#supported-data-text-binary--charset) |
+
+`receiveBytes$` is hot with no replay. Uses that already fit text stay on `receive$` / `lines$` / `terminalText$`.
+
 ---
 
 ## Related
 
-- [Choosing receive$ / lines$ / terminalText$](./stream-selection.md) — pick the receive stream first when unsure
+- [Choosing receive$ / lines$ / terminalText$ / receiveBytes$](./stream-selection.md) — pick the receive stream first when unsure
 - [Hardware-free testing](./testing.md) — fake session and contract tests without a port
 - [Troubleshooting](./troubleshooting.md) — port picker, line endings, reconnect symptoms
 - [API Reference (TypeDoc)](modules.html) — options, types, and formal signatures

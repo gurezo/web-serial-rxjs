@@ -19,6 +19,7 @@ function readVendorId(state: ConnectedSessionState): number | undefined {
 
 // Keep references so tsc and the ESM runtime import stay meaningful.
 void session;
+void session.receiveBytes$;
 void readVendorId;
 void createSerialSession;
 void isWebSerialSupported;

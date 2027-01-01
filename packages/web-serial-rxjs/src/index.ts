@@ -11,9 +11,9 @@
  * The public API exposes a single, session-oriented surface so that apps
  * (Angular, Vue, React, Svelte, vanilla JS/TS) can drive their UI from
  * `state$` (canonical lifecycle discriminated union) + `errors$` (session-scoped
- * error channel) + `receive$` + `terminalText$` + `lines$` without rebuilding state,
- * read loops, or write queues. Derive convenience booleans from `state$`
- * narrowing.
+ * error channel) + `receive$` + `receiveBytes$` + `terminalText$` + `lines$`
+ * without rebuilding state, read loops, or write queues. Derive convenience
+ * booleans from `state$` narrowing.
  *
  * - {@link createSerialSession} - factory for a {@link SerialSession}
  * - {@link createTerminalBuffer} - terminal-style display text from {@link SerialSession.receive$}

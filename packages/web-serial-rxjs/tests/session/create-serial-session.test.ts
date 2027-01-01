@@ -209,6 +209,7 @@ describe('createSerialSession', () => {
       expect(session.state$).toBeDefined();
       expect(session.errors$).toBeDefined();
       expect(session.receive$).toBeDefined();
+      expect(session.receiveBytes$).toBeDefined();
       expect(session.terminalText$).toBeDefined();
       expect(session.lines$).toBeDefined();
     });
@@ -869,6 +870,110 @@ describe('createSerialSession', () => {
         status: S.Error,
         error: received,
       });
+    });
+  });
+
+  describe('receiveBytes$', () => {
+    it('emits copied wire bytes after connect$', async () => {
+      const { stream, controller } = makeStream();
+      const port = makeMockPort(stream);
+      installNavigator(port);
+
+      const session = createSerialSession();
+      const receivedPromise = firstValueFrom(
+        session.receiveBytes$.pipe(take(1)),
+      );
+
+      await firstValueFrom(session.connect$());
+      const encoded = new TextEncoder().encode('hello');
+      controller.enqueue(encoded);
+
+      await expect(receivedPromise).resolves.toEqual(encoded);
+    });
+
+    it('preserves invalid UTF-8 bytes that receive$ replaces with U+FFFD', async () => {
+      const { stream, controller } = makeStream();
+      const port = makeMockPort(stream);
+      installNavigator(port);
+
+      const session = createSerialSession();
+      const bytesPromise = firstValueFrom(session.receiveBytes$.pipe(take(1)));
+      const textPromise = firstValueFrom(session.receive$.pipe(take(1)));
+
+      await firstValueFrom(session.connect$());
+      const invalid = new Uint8Array([0xff, 0xfe, 0xfd]);
+      controller.enqueue(invalid);
+
+      await expect(bytesPromise).resolves.toEqual(invalid);
+      await expect(textPromise).resolves.toContain('\uFFFD');
+    });
+
+    it('emits split multi-byte bytes while receive$ waits for a complete character', async () => {
+      const { stream, controller } = makeStream();
+      const port = makeMockPort(stream);
+      installNavigator(port);
+
+      const session = createSerialSession();
+      const firstBytes = firstValueFrom(session.receiveBytes$.pipe(take(1)));
+      const textChunks: string[] = [];
+      const textSub = session.receive$.subscribe((chunk) =>
+        textChunks.push(chunk),
+      );
+
+      await firstValueFrom(session.connect$());
+      const encoded = new TextEncoder().encode('あ');
+      controller.enqueue(encoded.slice(0, 1));
+
+      await expect(firstBytes).resolves.toEqual(encoded.slice(0, 1));
+      expect(textChunks).toEqual([]);
+
+      const restBytes = firstValueFrom(session.receiveBytes$.pipe(take(1)));
+      const decoded = firstValueFrom(session.receive$.pipe(take(1)));
+      controller.enqueue(encoded.slice(1));
+
+      await expect(restBytes).resolves.toEqual(encoded.slice(1));
+      await expect(decoded).resolves.toBe('あ');
+      textSub.unsubscribe();
+    });
+
+    it('does not replay past chunks to late subscribers', async () => {
+      const { stream, controller } = makeStream();
+      const port = makeMockPort(stream);
+      installNavigator(port);
+
+      const session = createSerialSession();
+      await firstValueFrom(session.connect$());
+
+      controller.enqueue(new TextEncoder().encode('early'));
+      await flushMicrotasks();
+
+      const lateArrival = firstValueFrom(session.receiveBytes$.pipe(take(1)));
+      controller.enqueue(new TextEncoder().encode('late'));
+
+      await expect(lateArrival).resolves.toEqual(
+        new TextEncoder().encode('late'),
+      );
+    });
+
+    it('does not alter receive$, lines$, or terminalText$ semantics', async () => {
+      const { stream, controller } = makeStream();
+      const port = makeMockPort(stream);
+      installNavigator(port);
+
+      const session = createSerialSession();
+      const rawChunk = firstValueFrom(session.receive$.pipe(take(1)));
+      const line = firstValueFrom(session.lines$.pipe(take(1)));
+      const terminalText = firstValueFrom(session.terminalText$.pipe(take(1)));
+      const bytes = firstValueFrom(session.receiveBytes$.pipe(take(1)));
+
+      await firstValueFrom(session.connect$());
+      controller.enqueue(new TextEncoder().encode('A\rB\n'));
+      await flushMicrotasks();
+
+      await expect(rawChunk).resolves.toBe('A\rB\n');
+      await expect(line).resolves.toBe('A');
+      await expect(terminalText).resolves.toBe('B\n');
+      await expect(bytes).resolves.toEqual(new TextEncoder().encode('A\rB\n'));
     });
   });
 
@@ -1755,6 +1860,7 @@ describe('createSerialSession', () => {
       const states = lastValueFrom(session.state$.pipe(toArray()));
       const errors = lastValueFrom(session.errors$.pipe(toArray()));
       const receive = lastValueFrom(session.receive$.pipe(toArray()));
+      const receiveBytes = lastValueFrom(session.receiveBytes$.pipe(toArray()));
       const lines = lastValueFrom(session.lines$.pipe(toArray()));
 
       await firstValueFrom(session.dispose$());
@@ -1766,6 +1872,7 @@ describe('createSerialSession', () => {
       ]);
       await expect(errors).resolves.toEqual([]);
       await expect(receive).resolves.toEqual([]);
+      await expect(receiveBytes).resolves.toEqual([]);
       await expect(lines).resolves.toEqual([]);
     });
 
@@ -1884,6 +1991,7 @@ describe('createSerialSession', () => {
       const states = lastValueFrom(session.state$.pipe(toArray()));
       const errors = lastValueFrom(session.errors$.pipe(toArray()));
       const receive = lastValueFrom(session.receive$.pipe(toArray()));
+      const receiveBytes = lastValueFrom(session.receiveBytes$.pipe(toArray()));
       const lines = lastValueFrom(session.lines$.pipe(toArray()));
 
       await session.dispose();
@@ -1895,6 +2003,7 @@ describe('createSerialSession', () => {
       ]);
       await expect(errors).resolves.toEqual([]);
       await expect(receive).resolves.toEqual([]);
+      await expect(receiveBytes).resolves.toEqual([]);
       await expect(lines).resolves.toEqual([]);
     });
 

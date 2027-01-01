@@ -45,6 +45,7 @@ const createMockCore = (): MockCore => {
     state$: stateSubject.asObservable(),
     errors$: errorsSubject.asObservable(),
     receive$: receiveSubject.asObservable(),
+    receiveBytes$: new Subject<Uint8Array>().asObservable(),
     terminalText$: webSerialRxjs.createTerminalBuffer(receiveSubject.asObservable()).text$,
     lines$: receiveSubject.asObservable(),
   };

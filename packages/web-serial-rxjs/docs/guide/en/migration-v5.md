@@ -13,6 +13,7 @@ The shape of `state$` is unchanged from v4. `SerialError` no longer takes a lega
 - Prefer `await session.dispose()`. It starts immediately and resolves when the port and read pump are released. `dispose$()` stays as a deprecated cold Observable: subscribe it, or it does nothing.
 - `PORT_NOT_AVAILABLE`, `OPERATION_TIMEOUT`, public `assertNever`, `originalError`, and the legacy `SerialError` cause argument are removed. See [Removed deprecated APIs](#removed-deprecated-apis).
 - `SerialOptions`, `SerialPortInfo`, and `SerialPortFilter` are exported by this package. Compiling the package with `skipLibCheck: false` no longer requires `@types/w3c-web-serial`. See [Web Serial types](#web-serial-types).
+- v5.x adds additive `receiveBytes$`. Existing `receive$` / `lines$` / `terminalText$` keep working. See [Supported data](./concepts.md#supported-data-text--binary--charset).
 
 ## Error notification
 

@@ -53,6 +53,7 @@ export type FakeSerialSessionHandle = {
   readonly sent: readonly SerialPayload[];
   setState(state: SerialSessionState): void;
   emitReceive(chunk: string): void;
+  emitReceiveBytes(chunk: Uint8Array): void;
   emitLine(line: string): void;
   emitError(error: SerialError): void;
   failNextConnect(error?: SerialError): void;
@@ -82,6 +83,7 @@ export function createFakeSerialSession(): FakeSerialSessionHandle {
   });
   const errorsSubject = new Subject<SerialError>();
   const receiveSubject = new Subject<string>();
+  const receiveBytesSubject = new Subject<Uint8Array>();
   const linesSubject = new Subject<string>();
   const terminalTextSubject = new BehaviorSubject<string>('');
 
@@ -95,6 +97,7 @@ export function createFakeSerialSession(): FakeSerialSessionHandle {
     state$: stateSubject.asObservable(),
     errors$: errorsSubject.asObservable(),
     receive$: receiveSubject.asObservable(),
+    receiveBytes$: receiveBytesSubject.asObservable(),
     lines$: linesSubject.asObservable(),
     terminalText$: terminalTextSubject.asObservable(),
 
@@ -177,6 +180,9 @@ export function createFakeSerialSession(): FakeSerialSessionHandle {
     emitReceive(chunk: string): void {
       receiveSubject.next(chunk);
       terminalTextSubject.next(terminalTextSubject.value + chunk);
+    },
+    emitReceiveBytes(chunk: Uint8Array): void {
+      receiveBytesSubject.next(chunk);
     },
     emitLine(line: string): void {
       linesSubject.next(line);

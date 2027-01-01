@@ -4,7 +4,7 @@
   <img src="../../../../../assets/icon/web-serial-rxjs-icon.png" alt="web-serial-rxjs project icon" width="512" />
 </p>
 
-This page is the **mental model** for the public API: what each `SerialSession` surface does, how `SerialSessionState` maps to `state$`, and how to choose among `receive$`, `lines$`, and `terminalText$` (see [stream selection](./stream-selection.md)). **`state$`** is the canonical lifecycle source; **`errors$`** is the session-scoped error channel. Operation failures arrive on each Observable's `error`. For options, error codes, and formal type details, see [API Reference (TypeDoc)](modules.html).
+This page is the **mental model** for the public API: what each `SerialSession` surface does, how `SerialSessionState` maps to `state$`, and how to choose among `receive$`, `lines$`, `terminalText$`, and `receiveBytes$` (see [stream selection](./stream-selection.md)). **`state$`** is the canonical lifecycle source; **`errors$`** is the session-scoped error channel. Operation failures arrive on each Observable's `error`. For options, error codes, and formal type details, see [API Reference (TypeDoc)](modules.html).
 
 ## Table of Contents
 
@@ -35,8 +35,8 @@ Standalone guides (HTML):
 
 ## Features
 
-- **Session-oriented reactive API**: a single `SerialSession` exposes `state$` (canonical lifecycle discriminated union), `errors$` (session-scoped errors), `receive$`, `lines$`, and `connect$`, `disconnect$`, `dispose()`, and `send$`
-- **UTF-8 text stream**: `receive$` is already decoded with a streaming `TextDecoder`, so multi-byte characters split across chunks are joined correctly
+- **Session-oriented reactive API**: a single `SerialSession` exposes `state$` (canonical lifecycle discriminated union), `errors$` (session-scoped errors), `receive$`, `receiveBytes$`, `lines$`, and `connect$`, `disconnect$`, `dispose()`, and `send$`
+- **UTF-8 text stream**: `receive$` is already decoded with a streaming `TextDecoder`, so multi-byte characters split across chunks are joined correctly. Wire bytes are on `receiveBytes$`
 - **Ordered send queue**: concurrent `send$` calls are serialized internally in call order, without the caller having to manage a writer
 - **Exclusive error notification**: operation failures stay on the `connect$` / `send$` / `disconnect$` subscriber. Post-connect read-pump errors, unexpected disconnect, and `LINE_BUFFER_OVERFLOW` are emitted on `errors$`
 - **Explicit lifecycle**: `state$` emits a discriminated union with `status` (`idle` / `connecting` / `connected` / `disconnecting` / `unsupported` / `error` / `disposed`) so UIs can narrow on `state.status` and access per-state data
@@ -55,7 +55,7 @@ This library is framework-agnostic and can be used with:
 
 ## SerialSession at a glance
 
-`createSerialSession` returns a single **SerialSession**. All interaction goes through the fields below. The public API is intentionally small; **`receive$`** is for **unframed UTF-8 decoder chunks** (including terminals and `\r` redraws — not wire bytes), **`lines$`** for **newline-delimited logs and parsers**. When you need **custom** framing, compose plain RxJS on `receive$` (see [Advanced Usage](./advanced-usage.md)). Data scope: [Supported data](./concepts.md#supported-data-text--binary--charset).
+`createSerialSession` returns a single **SerialSession**. All interaction goes through the fields below. The public API is intentionally small; **`receive$`** is for **unframed UTF-8 decoder chunks** (including terminals and `\r` redraws — not wire bytes), **`lines$`** for **newline-delimited logs and parsers**, **`receiveBytes$`** for **wire bytes**. When you need **custom** text framing, compose plain RxJS on `receive$` (see [Advanced Usage](./advanced-usage.md)). Data scope: [Supported data](./concepts.md#supported-data-text--binary--charset).
 
 | Surface | Role |
 | --- | --- |
@@ -63,6 +63,7 @@ This library is framework-agnostic and can be used with:
 | `SerialSessionStatus` | **Status constants** — const object (e.g. `SerialSessionStatus.Connected` → `'connected'`). Compare with `state$.status`. |
 | `SerialSessionState` | **Payload type** for `state$` (discriminated union). |
 | `receive$` | **Decoded text chunks** — UTF-8 text as emitted by the pump (not line-aligned; multi-byte safe; **not** wire bytes). Preserves `\r` and other control characters. Use for **terminal-like mirrors** and progress output that relies on carriage-return redraws. |
+| `receiveBytes$` | **Wire bytes** — unframed `Uint8Array` chunks taken before decode. Hot, no replay. Framing stays in the application. |
 | `terminalText$` | **Terminal-ready cumulative text** — display-oriented text derived from `receive$` that folds carriage-return redraws while keeping normal newline behavior. By default strips ANSI escape sequences for plain-text UIs; use `receive$` for raw output. Use when you want to bind one string directly to a terminal-like viewport. By default retains at most 10,000 lines and 1,048,576 characters (configure via `SerialSessionOptions.terminalBuffer`). |
 | `lines$` | **Line-delimited UTF-8 text** — one string per complete line via the built-in buffer (`\n`, `\r\n`, interior `\r`). Use for **logs** and **line-by-line parsing**, not for mirroring unframed terminal streams where `\r` must stay intact. |
 | `errors$` | **Session-scoped error channel** — post-connect read-pump errors, unexpected disconnect, and `LINE_BUFFER_OVERFLOW`. Operation failures go only to each Observable's `error`. |
@@ -87,7 +88,7 @@ Each `state$` emission has a `status` field. Prefer the **const object** (e.g. `
 | `SerialSessionStatus.Error` | `'error'` | Fatal failure (`error` included). |
 | `SerialSessionStatus.Disposed` | `'disposed'` | Session permanently torn down via `dispose()`. |
 
-**`receive$` / `lines$` / `terminalText$`:** pick by use case — newline logs and parsers → **`lines$`**; unframed decoder chunks and custom framing → **`receive$`**; terminal-style UI binding → **`terminalText$`**. Full decision table: [Choosing receive$ / lines$ / terminalText$](./stream-selection.md). Supported data scope: [Supported data](./concepts.md#supported-data-text--binary--charset).
+**`receive$` / `lines$` / `terminalText$` / `receiveBytes$`:** pick by use case — newline logs and parsers → **`lines$`**; unframed decoder chunks and custom framing → **`receive$`**; terminal-style UI binding → **`terminalText$`**; wire bytes → **`receiveBytes$`**. Full decision table: [stream selection](./stream-selection.md). Supported data scope: [Supported data](./concepts.md#supported-data-text--binary--charset).
 
 **Connected boolean for UI** — when you only need a flag, derive it from `state$` (see [Advanced Usage](./advanced-usage.md#connected-boolean-ui-narrowing)) or narrow on `state.status === SerialSessionStatus.Connected`. Removed convenience APIs are documented in [Migrating to v4 – Phase 1 API removals](./migration-v4.md#phase-1-api-removals).
 

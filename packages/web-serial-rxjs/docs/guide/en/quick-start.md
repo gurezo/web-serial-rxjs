@@ -4,7 +4,7 @@ This is the **shortest path** to opening a serial port, receiving **newline-deli
 
 Use **`lines$`** for standard newline-framed text (`\n`, `\r\n`). **`receive$`** is the unframed UTF-8 decoder chunk stream (decoded text, not wire bytes) when you need custom framing (see [Advanced Usage](./advanced-usage.md#line-framing)). Prefer **`state$`** with `state.status` narrowing for lifecycle UI. Derive a connected boolean from `state$` when you only need a flag. For **`connect$()`**, **`send$()`**, and **`disconnect$()`**, see [Running imperative methods (cold Observables)](#running-imperative-methods-cold-observables) — they run only when subscribed. **`dispose()`** starts teardown immediately. Deprecated **`dispose$()`** is still cold.
 
-Choosing among `receive$`, `lines$`, and `terminalText$`: see [Choosing receive$ / lines$ / terminalText$](./stream-selection.md).
+Choosing among `receive$`, `lines$`, `terminalText$`, and `receiveBytes$`: see [stream selection](./stream-selection.md).
 
 ## Requirements
 

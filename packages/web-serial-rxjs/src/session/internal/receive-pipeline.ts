@@ -30,9 +30,11 @@ export interface ReceivePipelineDeps {
  */
 export interface ReceivePipeline {
   receive$: Observable<string>;
+  receiveBytes$: Observable<Uint8Array>;
   lines$: Observable<string>;
   clearLineBuffer: () => void;
   handleChunk: (text: string) => void;
+  handleBytes: (bytes: Uint8Array) => void;
   complete: () => void;
 }
 
@@ -45,14 +47,20 @@ export function createReceivePipeline(
   const { resolvedOptions, onBufferError } = deps;
 
   const receiveSubject = new Subject<string>();
+  const receiveBytesSubject = new Subject<Uint8Array>();
   const linesSubject = new Subject<string>();
   const lineBuffer: LineBuffer = createLineBuffer(resolvedOptions.lineBuffer);
 
   const receive$ = receiveSubject.asObservable();
+  const receiveBytes$ = receiveBytesSubject.asObservable();
   const lines$ = linesSubject.asObservable();
 
   const clearLineBuffer = (): void => {
     lineBuffer.clear();
+  };
+
+  const handleBytes = (bytes: Uint8Array): void => {
+    receiveBytesSubject.next(bytes);
   };
 
   const handleChunk = (text: string): void => {
@@ -74,14 +82,17 @@ export function createReceivePipeline(
 
   const complete = (): void => {
     receiveSubject.complete();
+    receiveBytesSubject.complete();
     linesSubject.complete();
   };
 
   return {
     receive$,
+    receiveBytes$,
     lines$,
     clearLineBuffer,
     handleChunk,
+    handleBytes,
     complete,
   };
 }

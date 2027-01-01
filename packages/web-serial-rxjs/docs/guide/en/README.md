@@ -22,7 +22,7 @@ Find a page by the serial task you need to finish.
 
 | Document | Use it for |
 | --- | --- |
-| **[Choosing receive$ / lines$ / terminalText$](./stream-selection.md)** | Decision guide for the three receive streams |
+| **[Choosing receive$ / lines$ / terminalText$ / receiveBytes$](./stream-selection.md)** | Decision guide for the receive streams |
 | **[Communication pattern Recipes](./recipes.md)** | Pattern → Guide / Recipe index (not device compatibility) |
 | **[Advanced Usage](./advanced-usage.md)** | Application patterns and RxJS recipes |
 | **[Request / Response](./request-response.md)** | Command + matching reply on `lines$` / `receive$` (no core `request$`) |
@@ -38,6 +38,7 @@ Generated API docs and the conceptual notes used while adopting the library.
 | --- | --- |
 | **[English TypeDoc API Reference](modules.html)** | Exhaustive public API types, parameters, and return values |
 | **[API concepts and design notes](./concepts.md)** | Options, error codes, type tables, swappable `SerialSession` contract, [supported data](./concepts.md#supported-data-text--binary--charset) |
+| **[Binary receive API — design decision](./binary-receive-design.md)** | Design record for additive `receiveBytes$` |
 
 ## Design notes (unimplemented)
 
@@ -45,7 +46,6 @@ These pages record design decisions for features that are **not implemented** in
 
 | Document | Use it for |
 | --- | --- |
-| **[Binary receive API — design decision](./binary-receive-design.md)** | v5.x additive `receiveBytes$`; not implemented in the current release; go / no-go criteria |
 | **[`send$()` write timeout and abort — design decision](./send-timeout-abort-design.md)** | Write, queue, and port contract after timeout / abort; implementation is a separate PR |
 
 ## Project
