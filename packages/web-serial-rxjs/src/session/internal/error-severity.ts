@@ -37,6 +37,8 @@ export const ERROR_SEVERITY = {
   [SerialErrorCode.PORT_ALREADY_OPEN]: 'non-fatal',
   [SerialErrorCode.PORT_NOT_OPEN]: 'non-fatal',
   [SerialErrorCode.WRITE_FAILED]: 'non-fatal',
+  [SerialErrorCode.WRITE_TIMEOUT]: 'non-fatal',
+  [SerialErrorCode.WRITE_ABORTED]: 'non-fatal',
 } as const satisfies Partial<Record<SerialErrorCode, ReportErrorSeverity>>;
 
 /**

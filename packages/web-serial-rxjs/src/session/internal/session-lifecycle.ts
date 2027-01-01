@@ -18,6 +18,10 @@ import type { SendQueue } from '../send-queue';
 import type { ResolvedSerialSessionOptions } from '../serial-session-options';
 import { SerialSessionStatus } from '../serial-session-state';
 import {
+  createSendCancelError,
+  type SendWriteAbortHandle,
+} from './send-write-abort';
+import {
   createConnectedRuntime,
   createConnectingRuntime,
   createDisconnectingRuntime,
@@ -83,7 +87,11 @@ export interface SessionLifecycle {
   disconnect$: () => Observable<void>;
   dispose: () => Promise<void>;
   dispose$: () => Observable<void>;
-  writeToPort: (payload: Uint8Array) => Promise<void>;
+  writeToPort: (
+    payload: Uint8Array,
+    abortHandle?: SendWriteAbortHandle,
+  ) => Promise<void>;
+  abortInFlightWrite: () => Promise<void>;
 }
 
 /**
@@ -159,7 +167,81 @@ export function createSessionLifecycle(
 
   const dispose$ = (): Observable<void> => defer(() => from(dispose()));
 
-  const writeToPort = async (payload: Uint8Array): Promise<void> => {
+  let activeWriter: WritableStreamDefaultWriter<Uint8Array> | null = null;
+  let activeAbortHandle: SendWriteAbortHandle | null = null;
+
+  const fatalAbortFailure = (error: unknown): SerialError =>
+    reportError(error, {
+      fallbackCode: SerialErrorCode.CONNECTION_LOST,
+      messagePrefix: 'Failed to abort serial write',
+      emitOnErrors: true,
+    });
+
+  const ensureWritableReusable = (handle: SendWriteAbortHandle): void => {
+    const runtime = controller.runtime;
+    if (
+      runtime.status !== SerialSessionStatus.Connected ||
+      !runtime.port.writable
+    ) {
+      const fatal = fatalAbortFailure(
+        new Error('Serial writable is unavailable after write abort'),
+      );
+      handle.fatalError = fatal;
+      throw fatal;
+    }
+
+    try {
+      const probe = runtime.port.writable.getWriter();
+      probe.releaseLock();
+    } catch (error) {
+      const fatal = fatalAbortFailure(error);
+      handle.fatalError = fatal;
+      throw fatal;
+    }
+  };
+
+  const abortActiveWriter = async (
+    handle: SendWriteAbortHandle,
+  ): Promise<void> => {
+    if (handle.abortPromise) {
+      await handle.abortPromise;
+      return;
+    }
+
+    const writer = activeWriter;
+    if (!writer) {
+      return;
+    }
+
+    handle.abortStarted = true;
+    handle.abortPromise = (async (): Promise<void> => {
+      try {
+        await writer.abort();
+      } catch (error) {
+        const fatal = fatalAbortFailure(error);
+        handle.fatalError = fatal;
+        throw fatal;
+      }
+    })();
+    await handle.abortPromise;
+  };
+
+  const abortInFlightWrite = async (): Promise<void> => {
+    const handle = activeAbortHandle;
+    if (!handle?.reason || handle.writeSucceeded) {
+      return;
+    }
+    await abortActiveWriter(handle);
+  };
+
+  const writeToPort = async (
+    payload: Uint8Array,
+    abortHandle?: SendWriteAbortHandle,
+  ): Promise<void> => {
+    if (abortHandle?.reason) {
+      throw createSendCancelError(abortHandle.reason);
+    }
+
     const runtime = controller.runtime;
     if (
       runtime.status !== SerialSessionStatus.Connected ||
@@ -171,15 +253,51 @@ export function createSessionLifecycle(
       );
     }
     const writer = runtime.port.writable.getWriter();
+    activeWriter = writer;
+    activeAbortHandle = abortHandle ?? null;
+    let cancelled = false;
     try {
-      await writer.write(payload);
+      if (abortHandle?.reason) {
+        await abortActiveWriter(abortHandle);
+        cancelled = true;
+      } else {
+        await writer.write(payload);
+        if (abortHandle) {
+          abortHandle.writeSucceeded = true;
+        }
+      }
+    } catch (error) {
+      if (abortHandle?.fatalError) {
+        cancelled = true;
+      } else if (abortHandle?.reason) {
+        if (!abortHandle.abortStarted) {
+          await abortActiveWriter(abortHandle);
+        } else if (abortHandle.abortPromise) {
+          await abortHandle.abortPromise;
+        }
+        cancelled = true;
+      } else {
+        throw error;
+      }
     } finally {
+      activeWriter = null;
+      activeAbortHandle = null;
       try {
         writer.releaseLock();
       } catch {
         // releaseLock throws when the stream is already errored; the real
         // failure is surfaced through the write() rejection above so we
         // intentionally swallow this secondary error.
+      }
+    }
+
+    if (cancelled && abortHandle) {
+      if (abortHandle.fatalError) {
+        throw abortHandle.fatalError;
+      }
+      if (abortHandle.reason) {
+        ensureWritableReusable(abortHandle);
+        throw createSendCancelError(abortHandle.reason);
       }
     }
   };
@@ -620,5 +738,6 @@ export function createSessionLifecycle(
     dispose,
     dispose$,
     writeToPort,
+    abortInFlightWrite,
   };
 }

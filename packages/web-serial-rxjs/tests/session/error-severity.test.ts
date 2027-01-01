@@ -17,6 +17,8 @@ describe('ERROR_SEVERITY', () => {
     [SerialErrorCode.PORT_ALREADY_OPEN, 'non-fatal'],
     [SerialErrorCode.PORT_NOT_OPEN, 'non-fatal'],
     [SerialErrorCode.WRITE_FAILED, 'non-fatal'],
+    [SerialErrorCode.WRITE_TIMEOUT, 'non-fatal'],
+    [SerialErrorCode.WRITE_ABORTED, 'non-fatal'],
   ] as const)('maps %s to %s', (code, severity) => {
     expect(ERROR_SEVERITY[code]).toBe(severity);
     expect(resolveErrorSeverity(code)).toBe(severity);

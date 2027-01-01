@@ -2,12 +2,17 @@ import { catchError, defer, Observable, Subject, throwError } from 'rxjs';
 import { SerialError } from '../errors/serial-error';
 import { SerialErrorCode } from '../errors/serial-error-code';
 import { createTerminalBuffer } from '../terminal/create-terminal-buffer';
-import type { SerialPayload } from '../types';
+import type { SerialPayload, SerialSendOptions } from '../types';
 import { isWebSerialSupported } from './internal/has-web-serial-support';
 import { createPortTeardown } from './internal/port-teardown';
 import { createReceivePipeline } from './internal/receive-pipeline';
 import { createSessionErrorReporter } from './internal/session-error-reporter';
 import { createSessionLifecycle } from './internal/session-lifecycle';
+import {
+  assertValidSendOptions,
+  createSendCancelError,
+  createSendWriteAbortHandle,
+} from './internal/send-write-abort';
 import { createSendQueue, SendQueueClearedError } from './send-queue';
 import type { SerialSession } from './serial-session';
 import {
@@ -62,7 +67,8 @@ import {
  * - `send$` enqueues each payload on an internal FIFO queue so concurrent
  *   subscribers are written to the port in call order. The bytes are fixed
  *   when the Observable is subscribed: strings are UTF-8 encoded through a
- *   shared `TextEncoder`, and `Uint8Array` values are copied.
+ *   shared `TextEncoder`, and `Uint8Array` values are copied. Optional
+ *   `signal` / `timeoutMs` can abort a queued or in-flight write.
  * - `errors$` publishes session-scoped failures: read-pump errors after
  *   `'connected'`, an unexpected stream close while connected, and
  *   `LINE_BUFFER_OVERFLOW`. `connect$` / `send$` / `disconnect$` failures
@@ -156,23 +162,121 @@ export function createSerialSession(
     disconnect$: lifecycle.disconnect$,
     dispose: lifecycle.dispose,
     dispose$: lifecycle.dispose$,
-    send$(data: SerialPayload): Observable<void> {
+    send$(data: SerialPayload, options?: SerialSendOptions): Observable<void> {
       return defer(() => {
         if (isDisposed()) {
           throw createDisposedError();
         }
 
+        assertValidSendOptions(options);
+
         const payload = snapshotSerialPayload(data, textEncoder);
-        return sendQueue.enqueue(async () => {
-          try {
-            await lifecycle.writeToPort(payload);
-          } catch (error) {
-            throw reportError(error, {
-              fallbackCode: SerialErrorCode.WRITE_FAILED,
-              messagePrefix: 'Failed to write data',
-              emitOnErrors: false,
+        const abortHandle = createSendWriteAbortHandle();
+
+        return new Observable<void>((subscriber) => {
+          let writeStarted = false;
+          let finished = false;
+          let timeoutId: ReturnType<typeof setTimeout> | undefined;
+          let queueSubscription: { unsubscribe: () => void } = {
+            unsubscribe: () => undefined,
+          };
+
+          const cleanupWatchers = (): void => {
+            if (timeoutId !== undefined) {
+              clearTimeout(timeoutId);
+              timeoutId = undefined;
+            }
+            options?.signal?.removeEventListener('abort', onSignalAbort);
+          };
+
+          const settleError = (error: unknown): void => {
+            if (finished || subscriber.closed) {
+              return;
+            }
+            finished = true;
+            cleanupWatchers();
+            subscriber.error(error);
+          };
+
+          const requestCancel = (reason: 'timeout' | 'signal'): void => {
+            if (
+              finished ||
+              abortHandle.reason ||
+              abortHandle.writeSucceeded
+            ) {
+              return;
+            }
+            abortHandle.reason = reason;
+            const error = createSendCancelError(reason);
+
+            if (!writeStarted) {
+              settleError(error);
+              queueSubscription.unsubscribe();
+              return;
+            }
+
+            void lifecycle.abortInFlightWrite().catch((fatalError: unknown) => {
+              abortHandle.fatalError =
+                fatalError instanceof SerialError
+                  ? fatalError
+                  : abortHandle.fatalError;
             });
+          };
+
+          const onSignalAbort = (): void => {
+            requestCancel('signal');
+          };
+
+          if (options?.timeoutMs !== undefined) {
+            timeoutId = setTimeout(() => {
+              requestCancel('timeout');
+            }, options.timeoutMs);
           }
+          options?.signal?.addEventListener('abort', onSignalAbort);
+
+          queueSubscription = sendQueue
+            .enqueue(async () => {
+              writeStarted = true;
+              if (abortHandle.reason) {
+                throw createSendCancelError(abortHandle.reason);
+              }
+              try {
+                await lifecycle.writeToPort(payload, abortHandle);
+              } catch (error) {
+                if (abortHandle.fatalError) {
+                  throw abortHandle.fatalError;
+                }
+                throw reportError(error, {
+                  fallbackCode: SerialErrorCode.WRITE_FAILED,
+                  messagePrefix: 'Failed to write data',
+                  emitOnErrors: false,
+                });
+              }
+            })
+            .subscribe({
+              next: () => {
+                if (!finished && !subscriber.closed) {
+                  finished = true;
+                  cleanupWatchers();
+                  subscriber.next();
+                }
+              },
+              error: (error: unknown) => {
+                settleError(error);
+              },
+              complete: () => {
+                if (!finished && !subscriber.closed) {
+                  finished = true;
+                  cleanupWatchers();
+                  subscriber.complete();
+                }
+              },
+            });
+
+          return () => {
+            cleanupWatchers();
+            queueSubscription.unsubscribe();
+          };
         });
       }).pipe(
         catchError((error: unknown) => {

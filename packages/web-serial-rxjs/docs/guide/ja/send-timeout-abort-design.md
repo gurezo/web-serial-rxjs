@@ -1,27 +1,27 @@
 # `send$()` 書き込みタイムアウトと中断 — 設計判断
 
-本ページは、`send$()` の書き込みタイムアウトと中断に関する**契約の記録**です。現行リリースで公開 API を追加するものではありません。実装と「書き込みが返らない」テスト（A-9）は、本設計メモとは**別 Issue・別 PR**です。
+本ページは、`send$()` の書き込みタイムアウトと中断に関する**契約の記録**です。公開 API は [#699](https://github.com/gurezo/web-serial-rxjs/issues/699) で実装済みです。
 
-Issue: [#657](https://github.com/gurezo/web-serial-rxjs/issues/657) · 関連: [#633](https://github.com/gurezo/web-serial-rxjs/issues/633)（エラー通知契約） · [タイムアウト・キャンセル・再試行](./timeout-cancel-retry.md) · [API の概念 – `send$`](./concepts.md#senddata-string--uint8array-observablevoid)
+Issue: [#657](https://github.com/gurezo/web-serial-rxjs/issues/657) · 実装: [#699](https://github.com/gurezo/web-serial-rxjs/issues/699) · 関連: [#633](https://github.com/gurezo/web-serial-rxjs/issues/633)（エラー通知契約） · [タイムアウト・キャンセル・再試行](./timeout-cancel-retry.md) · [API の概念 – `send$`](./concepts.md#senddata-string--uint8array-observablevoid)
 
-## 推奨判断（現状）
+## 推奨判断
 
-**timeout / abort 後の書き込み、キュー、ポートの状態を、次の契約として確定する。公開 API の実装は本ページでは行わない。**
+**timeout / abort 後の書き込み、キュー、ポートの状態を、次の契約として確定する。公開 API は加算的 opt-in として実装する。**
 
 | 判断 | 状態 |
 | --- | --- |
 | 現行の `send$` 契約（unsubscribe は実行中 write を止めない） | **維持する** |
 | RxJS の `timeout` / `takeUntil` だけで書き込みを中断する | **しない** |
 | `timeoutMs` だけ足し、書き込み自体は止めない | **採らない** |
-| 将来の公開形状 | 加算的 opt-in: `send$(data, { signal?, timeoutMs? })` |
+| 公開形状 | 加算的 opt-in: `send$(data, { signal?, timeoutMs? })` |
 | timeout / abort 後のポート | abort 成功時は `'connected'` のまま。abort 失敗時だけ fatal teardown |
-| 実装 | 本設計メモとは**別 Issue・別 PR**。A-9 テストを伴う |
+| 実装 | [#699](https://github.com/gurezo/web-serial-rxjs/issues/699)。A-9 テストを伴う |
 
-## 現状の挙動
+## 維持する挙動
 
-現行の `send$` は次のとおりです。本ページの確定契約は、この現行挙動を**置き換えません**。将来の `signal` / `timeoutMs` が実装されるまで、公開 API と実行時の動作は変わりません。
+次の挙動は、`signal` / `timeoutMs` を渡さない `send$(data)` でも変わりません。
 
-- `writeToPort` は `writer.write()` を無期限に待つ
+- 第 2 引数を省略した `send$(data)` は、`writer.write()` を無期限に待つ
 - 並行する `send$` は内部 FIFO キューで呼び出し順に直列化される
 - キュー待ちの unsubscribe（`takeUntil` や RxJS の `timeout` を含む）は、その送信をスキップする
 - すでに `writer.write()` が始まっている送信は、subscriber への `next` / `error` / `complete` だけが止まり、書き込み自体は中断されない
@@ -29,7 +29,7 @@ Issue: [#657](https://github.com/gurezo/web-serial-rxjs/issues/657) · 関連: [
 - `disconnect$`、`dispose()`、および `'connected'` へ進む `connect$` は、まだ始まっていない送信を破棄する。実行中 write は中断しない
 - 書き込み失敗は `WRITE_FAILED` として `send$` の subscriber だけに出る。`errors$` には出ない。`state$` は変えない（non-fatal）
 
-ハードウェアフロー制御（RTS/CTS）で相手が止まると、`writer.write()` が返らず、キュー全体が止まる可能性があります。現行 API には、この待ちに上限を付けて書き込み自体を止める手段がありません。
+ハードウェアフロー制御（RTS/CTS）で相手が止まると、`writer.write()` が返らず、キュー全体が止まる可能性があります。止まった書き込みを解放するには、`send$` の `signal` / `timeoutMs` を使います。
 
 Web Serial に書き込みタイムアウトはありません。`writable.abort()` は送信バッファを破棄し、その writable ストリームを閉じます。ポート自体は open のまま残り得ます。abort 後に `port.writable` を再度読むと、新しいストリームが作られ得ます。
 
@@ -45,9 +45,7 @@ Web Serial に書き込みタイムアウトはありません。`writable.abort
 
 ## 確定する契約
 
-実装 PR は、次の契約に従います。現行リリースの `send$(data)` は、この節の将来 API が実装されるまで変わりません。
-
-### 公開 API（実装は別 PR）
+### 公開 API
 
 ```typescript
 session.send$(data, {
@@ -58,8 +56,10 @@ session.send$(data, {
 
 - 第 2 引数は任意。既存の `send$(data)` は互換のまま
 - デフォルトのタイムアウトは設けない（opt-in）
-- `timeoutMs` と `signal` は、キュー待ちと実行中の両方に効く
-- すでに abort 済みの `signal`、または不正な `timeoutMs` の扱いは、実装 PR で入力検証として決める。本ページでは「購読時点で失敗し、書き込みを始めない」ことを求める
+- `timeoutMs` は購読時点から計測し、キュー待ちと実行中の両方に効く
+- `signal` もキュー待ちと実行中の両方に効く
+- すでに abort 済みの `signal` は購読時点で `WRITE_ABORTED` となり、書き込みを始めない
+- 不正な `timeoutMs`（非有限、`<= 0`、非 number）は購読時点で `WRITE_TIMEOUT` となり、書き込みを始めない
 - RxJS の unsubscribe / `timeout` / `takeUntil` は現行どおり。実行中の書き込みは中断しない
 
 ### timeout / abort 後の状態
@@ -96,7 +96,7 @@ flowchart TD
 ### エラー
 
 - 削除済みの `OPERATION_TIMEOUT` は戻さない
-- 実装時に加算する候補: `WRITE_TIMEOUT`（`timeoutMs`）、`WRITE_ABORTED`（`signal`）
+- `WRITE_TIMEOUT`（`timeoutMs`）と `WRITE_ABORTED`（`signal`）を使う
 - どちらも abort 成功時は non-fatal。`send$` の subscriber だけに出し、`errors$` には出さない（[#633](https://github.com/gurezo/web-serial-rxjs/issues/633)）
 - fatal teardown になった場合だけ、既存の fatal 経路（`state$` の `'error'`、必要なら `errors$`）に乗せる
 - `OPERATION_CANCELLED` はポート選択キャンセル専用のままにする
@@ -106,13 +106,13 @@ flowchart TD
 購読解除と、実際の書き込み中止は別です。
 
 - `unsubscribe()`、`takeUntil`、RxJS の `timeout` は購読を止める。キュー待ちならその送信は書かれない。実行中なら通知だけが止まり、`writer.write()` は続く
-- 将来の `send$(data, { signal, timeoutMs })` は、キュー待ちなら書き込みを始めず subscriber を失敗させ、実行中なら `writer.abort()` で書き込みを止める
+- `send$(data, { signal, timeoutMs })` は、キュー待ちなら書き込みを始めず subscriber を失敗させ、実行中なら `writer.abort()` で書き込みを止める
 
-アプリが「待ちを打ち切る」だけなら、現行の RxJS `timeout` で足ります。ハードウェアフロー制御などで止まった書き込みを解放し、キューの後続を進める必要がある場合は、実装後の `signal` / `timeoutMs` を使います。
+アプリが「待ちを打ち切る」だけなら、RxJS `timeout` で足ります。ハードウェアフロー制御などで止まった書き込みを解放し、キューの後続を進める必要がある場合は、`signal` / `timeoutMs` を使います。
 
-## 実装する場合の受け入れ条件
+## 受け入れ条件
 
-実装 PR は、少なくとも次を満たします。
+実装は次を満たします。
 
 - 上記の公開形状、キュー、ポート、エラー契約がドキュメントとテストで一致する
 - **A-9:** `writer.write()` が返らないケースをテストする。timeout / abort 後に、その subscriber、キューの後続、`state$`、ポートが本ページの契約どおりであること
@@ -121,13 +121,8 @@ flowchart TD
 - unsubscribe が実行中 write を abort しない現行契約を退行させないこと
 - Fake `SerialSession` と examples の `send$` 互換を壊さないこと（第 2 引数は任意）
 
-本設計ページだけでは、API コードのマージ承認にはなりません。
-
 ## 対象外
 
-- 本ドキュメント変更での `send$` 第 2 引数、`writer.abort()`、キュー変更
-- `WRITE_TIMEOUT` / `WRITE_ABORTED` の追加
-- A-9 テストの追加
 - `disconnect$` / `dispose()` による実行中 write の abort
 - コアの自動再試行・自動再送
 - examples / Fake `SerialSession` の API 変更
@@ -135,7 +130,7 @@ flowchart TD
 ## 関連ガイド
 
 - [タイムアウト・キャンセル・再試行](./timeout-cancel-retry.md) — RxJS による待ちの上限。実行中 write は中断しない
-- [API の概念 – `send$`](./concepts.md#senddata-string--uint8array-observablevoid) — 現行の送信契約
+- [API の概念 – `send$`](./concepts.md#senddata-string--uint8array-observablevoid) — 送信契約
 - [Request / Response](./request-response.md) — 応答待ちのタイムアウトと送信失敗の区別
 - [v5 への移行](./migration-v5.md) — エラー通知契約と、削除した `OPERATION_TIMEOUT`
 - [トラブルシューティング – エラー Recovery Matrix](./troubleshooting.md#エラー-recovery-matrix) — 失敗後の推奨操作

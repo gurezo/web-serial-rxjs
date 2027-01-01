@@ -119,6 +119,82 @@ const makeRecordingWritable = (
   return { stream, writes };
 };
 
+type FakeWriter = {
+  write: (chunk: Uint8Array) => Promise<void>;
+  abort: () => Promise<void>;
+  releaseLock: () => void;
+};
+
+type RenewableWritablePort = MockPort & {
+  writes: Uint8Array[];
+  abortCalls: number;
+};
+
+/**
+ * Mock port whose writer can hang until `abort()`, matching Web Serial:
+ * `writer.abort()` rejects the pending write, and `port.writable` can be
+ * reacquired afterwards. A real Node `WritableStream` waits for an in-flight
+ * sink `write()` before running abort, so it cannot model a hung serial write.
+ */
+const makeRenewableWritablePort = (
+  readable: ReadableStream<Uint8Array>,
+  options: {
+    hangWrites?: boolean;
+    abortImpl?: () => Promise<void> | void;
+    writableAfterAbort?: 'renew' | 'null';
+  } = {},
+): RenewableWritablePort => {
+  const writes: Uint8Array[] = [];
+  let abortCalls = 0;
+  const hangWrites = options.hangWrites ?? false;
+  const writableAfterAbort = options.writableAfterAbort ?? 'renew';
+  let rejectHungWrite: ((reason?: unknown) => void) | null = null;
+  let hung = hangWrites;
+
+  const createWriter = (): FakeWriter => ({
+    write: (chunk: Uint8Array) => {
+      writes.push(chunk);
+      if (hung) {
+        hung = false;
+        return new Promise<void>((_, reject) => {
+          rejectHungWrite = reject;
+        });
+      }
+      return Promise.resolve();
+    },
+    abort: async () => {
+      abortCalls += 1;
+      rejectHungWrite?.(new DOMException('The operation was aborted.', 'AbortError'));
+      rejectHungWrite = null;
+      await options.abortImpl?.();
+    },
+    releaseLock: () => undefined,
+  });
+
+  const writable = {
+    getWriter: () => createWriter(),
+  } as unknown as WritableStream<Uint8Array>;
+
+  const port: RenewableWritablePort = {
+    readable,
+    get writable() {
+      if (writableAfterAbort === 'null' && abortCalls > 0) {
+        return null;
+      }
+      return writable;
+    },
+    open: vi.fn().mockResolvedValue(undefined),
+    close: vi.fn().mockResolvedValue(undefined),
+    getInfo: vi.fn().mockReturnValue(stubPortInfo),
+    writes,
+    get abortCalls() {
+      return abortCalls;
+    },
+  };
+
+  return port;
+};
+
 const installNavigator = (port: MockPort): void => {
   Object.defineProperty(globalThis, 'navigator', {
     configurable: true,
@@ -1676,6 +1752,285 @@ describe('createSerialSession', () => {
 
       expect(emissions).toEqual([]);
       subscription.unsubscribe();
+    });
+
+    it('keeps send$(data) compatible when the optional options argument is omitted', async () => {
+      const { stream } = makeStream();
+      const { stream: writable, writes } = makeRecordingWritable();
+      const port = makeMockPort(stream, undefined, writable);
+      installNavigator(port);
+
+      const session = createSerialSession();
+      await firstValueFrom(session.connect$());
+      await firstValueFrom(session.send$('compat'));
+
+      expect(writes.map((buf) => new TextDecoder().decode(buf))).toEqual([
+        'compat',
+      ]);
+    });
+
+    it('rejects an already-aborted signal at subscribe without writing', async () => {
+      const { stream } = makeStream();
+      const { stream: writable, writes } = makeRecordingWritable();
+      const port = makeMockPort(stream, undefined, writable);
+      installNavigator(port);
+
+      const session = createSerialSession();
+      await firstValueFrom(session.connect$());
+
+      const controller = new AbortController();
+      controller.abort();
+
+      await expect(
+        firstValueFrom(session.send$('x', { signal: controller.signal })),
+      ).rejects.toMatchObject({
+        name: 'SerialError',
+        code: SerialErrorCode.WRITE_ABORTED,
+      });
+      expect(writes).toEqual([]);
+    });
+
+    it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])(
+      'rejects invalid timeoutMs %s at subscribe without writing',
+      async (timeoutMs) => {
+        const { stream } = makeStream();
+        const { stream: writable, writes } = makeRecordingWritable();
+        const port = makeMockPort(stream, undefined, writable);
+        installNavigator(port);
+
+        const session = createSerialSession();
+        await firstValueFrom(session.connect$());
+
+        await expect(
+          firstValueFrom(session.send$('x', { timeoutMs })),
+        ).rejects.toMatchObject({
+          name: 'SerialError',
+          code: SerialErrorCode.WRITE_TIMEOUT,
+        });
+        expect(writes).toEqual([]);
+      },
+    );
+
+    it('fails a queued send$ on timeout without writing it and lets the next send proceed', async () => {
+      const { session, writes, releaseFirst } =
+        await connectSessionWithHeldFirstWrite();
+
+      const first = firstValueFrom(session.send$('a'));
+      await flushMicrotasks();
+      expect(writes.map((buf) => new TextDecoder().decode(buf))).toEqual(['a']);
+
+      const queued = firstValueFrom(
+        session.send$('b', { timeoutMs: 20 }),
+      );
+      await expect(queued).rejects.toMatchObject({
+        name: 'SerialError',
+        code: SerialErrorCode.WRITE_TIMEOUT,
+      });
+
+      releaseFirst();
+      await first;
+      await firstValueFrom(session.send$('c'));
+
+      expect(writes.map((buf) => new TextDecoder().decode(buf))).toEqual([
+        'a',
+        'c',
+      ]);
+    });
+
+    it('fails a queued send$ on signal abort without writing it and lets the next send proceed', async () => {
+      const { session, writes, releaseFirst } =
+        await connectSessionWithHeldFirstWrite();
+
+      const first = firstValueFrom(session.send$('a'));
+      await flushMicrotasks();
+
+      const controller = new AbortController();
+      const queued = firstValueFrom(
+        session.send$('b', { signal: controller.signal }),
+      );
+      controller.abort();
+
+      await expect(queued).rejects.toMatchObject({
+        name: 'SerialError',
+        code: SerialErrorCode.WRITE_ABORTED,
+      });
+
+      releaseFirst();
+      await first;
+      await firstValueFrom(session.send$('c'));
+
+      expect(writes.map((buf) => new TextDecoder().decode(buf))).toEqual([
+        'a',
+        'c',
+      ]);
+    });
+
+    it('A-9: times out a hung write, stays connected, and lets the next send proceed', async () => {
+      const { stream } = makeStream();
+      const port = makeRenewableWritablePort(stream, { hangWrites: true });
+      installNavigator(port);
+
+      const session = createSerialSession();
+      await firstValueFrom(session.connect$());
+
+      const emissions: SerialError[] = [];
+      const errorsSub = session.errors$.subscribe((error) => {
+        emissions.push(error);
+      });
+      const states: SerialSessionState[] = [];
+      const stateSub = session.state$.subscribe((state) => {
+        states.push(state);
+      });
+
+      const hung = firstValueFrom(session.send$('hang', { timeoutMs: 30 }));
+      const queued = firstValueFrom(session.send$('next'));
+
+      await expect(hung).rejects.toMatchObject({
+        name: 'SerialError',
+        code: SerialErrorCode.WRITE_TIMEOUT,
+      });
+      await expect(queued).resolves.toBeUndefined();
+
+      expect(port.abortCalls).toBeGreaterThan(0);
+      expect(port.writes.map((buf) => new TextDecoder().decode(buf))).toEqual([
+        'hang',
+        'next',
+      ]);
+      expect(session).toBeDefined();
+      expect(states.at(-1)?.status).toBe(SerialSessionStatus.Connected);
+      expect(emissions).toEqual([]);
+
+      errorsSub.unsubscribe();
+      stateSub.unsubscribe();
+    });
+
+    it('A-9: aborts a hung write from signal, stays connected, and lets the next send proceed', async () => {
+      const { stream } = makeStream();
+      const port = makeRenewableWritablePort(stream, { hangWrites: true });
+      installNavigator(port);
+
+      const session = createSerialSession();
+      await firstValueFrom(session.connect$());
+
+      const emissions: SerialError[] = [];
+      const errorsSub = session.errors$.subscribe((error) => {
+        emissions.push(error);
+      });
+
+      const controller = new AbortController();
+      const hung = firstValueFrom(
+        session.send$('hang', { signal: controller.signal }),
+      );
+      await flushMicrotasks();
+      const queued = firstValueFrom(session.send$('next'));
+      controller.abort();
+
+      await expect(hung).rejects.toMatchObject({
+        name: 'SerialError',
+        code: SerialErrorCode.WRITE_ABORTED,
+      });
+      await expect(queued).resolves.toBeUndefined();
+
+      expect(port.writes.map((buf) => new TextDecoder().decode(buf))).toEqual([
+        'hang',
+        'next',
+      ]);
+      await expect(firstValueFrom(session.state$)).resolves.toMatchObject({
+        status: SerialSessionStatus.Connected,
+      });
+      expect(emissions).toEqual([]);
+      errorsSub.unsubscribe();
+    });
+
+    it('does not abort an in-flight write when the send$ subscriber unsubscribes', async () => {
+      const { stream } = makeStream();
+      let releaseFirst!: () => void;
+      const firstPending = new Promise<void>((resolve) => {
+        releaseFirst = resolve;
+      });
+      const writes: Uint8Array[] = [];
+      let abortCalls = 0;
+      let holdFirst = true;
+      const writable = new WritableStream<Uint8Array>({
+        async write(chunk) {
+          writes.push(chunk);
+          if (holdFirst) {
+            holdFirst = false;
+            await firstPending;
+          }
+        },
+        abort() {
+          abortCalls += 1;
+        },
+      });
+      const port = makeMockPort(stream, undefined, writable);
+      installNavigator(port);
+
+      const session = createSerialSession();
+      await firstValueFrom(session.connect$());
+
+      const subscription = session.send$('a').subscribe();
+      await flushMicrotasks();
+      expect(writes.map((buf) => new TextDecoder().decode(buf))).toEqual(['a']);
+
+      subscription.unsubscribe();
+      await flushMicrotasks();
+      expect(abortCalls).toBe(0);
+
+      releaseFirst();
+      await flushMicrotasks();
+      await firstValueFrom(session.send$('b'));
+      expect(writes.map((buf) => new TextDecoder().decode(buf))).toEqual([
+        'a',
+        'b',
+      ]);
+      expect(abortCalls).toBe(0);
+    });
+
+    it('enters fatal teardown when aborting a hung write fails', async () => {
+      const { stream } = makeStream();
+      const port = makeRenewableWritablePort(stream, {
+        hangWrites: true,
+        abortImpl: () => Promise.reject(new Error('abort failed')),
+      });
+      installNavigator(port);
+
+      const session = createSerialSession();
+      await firstValueFrom(session.connect$());
+
+      await expect(
+        firstValueFrom(session.send$('hang', { timeoutMs: 30 })),
+      ).rejects.toMatchObject({
+        name: 'SerialError',
+        code: SerialErrorCode.CONNECTION_LOST,
+      });
+
+      await expect(firstValueFrom(session.state$)).resolves.toMatchObject({
+        status: SerialSessionStatus.Error,
+      });
+    });
+
+    it('enters fatal teardown when writable cannot be reused after abort', async () => {
+      const { stream } = makeStream();
+      const port = makeRenewableWritablePort(stream, {
+        hangWrites: true,
+        writableAfterAbort: 'null',
+      });
+      installNavigator(port);
+
+      const session = createSerialSession();
+      await firstValueFrom(session.connect$());
+
+      await expect(
+        firstValueFrom(session.send$('hang', { timeoutMs: 30 })),
+      ).rejects.toMatchObject({
+        name: 'SerialError',
+        code: SerialErrorCode.CONNECTION_LOST,
+      });
+
+      await expect(firstValueFrom(session.state$)).resolves.toMatchObject({
+        status: SerialSessionStatus.Error,
+      });
     });
   });
 

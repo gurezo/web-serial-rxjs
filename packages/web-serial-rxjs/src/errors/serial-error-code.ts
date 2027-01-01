@@ -95,6 +95,37 @@ export const SerialErrorCode = {
   WRITE_FAILED: 'WRITE_FAILED',
 
   /**
+   * A `send$` write exceeded {@link SerialSendOptions.timeoutMs}, or
+   * `timeoutMs` was invalid at subscribe time.
+   *
+   * Delivered only to that `send$` subscriber. `errors$` does not emit it.
+   * When abort succeeds the session stays `'connected'`. The removed
+   * `OPERATION_TIMEOUT` code is not restored.
+   *
+   * **Suggested action**: Retry the send, raise `timeoutMs`, or inspect
+   * hardware flow control if writes stall.
+   *
+   * @see {@link https://github.com/gurezo/web-serial-rxjs/issues/699 | Issue #699}
+   */
+  WRITE_TIMEOUT: 'WRITE_TIMEOUT',
+
+  /**
+   * A `send$` write was aborted by {@link SerialSendOptions.signal}, or
+   * `signal` was already aborted at subscribe time.
+   *
+   * Delivered only to that `send$` subscriber. `errors$` does not emit it.
+   * When abort succeeds the session stays `'connected'`.
+   * {@link SerialErrorCode.OPERATION_CANCELLED} remains reserved for port
+   * picker cancellation.
+   *
+   * **Suggested action**: Treat as a caller-requested cancel. Retry only if
+   * the application still wants the payload written.
+   *
+   * @see {@link https://github.com/gurezo/web-serial-rxjs/issues/699 | Issue #699}
+   */
+  WRITE_ABORTED: 'WRITE_ABORTED',
+
+  /**
    * Serial port connection was lost.
    *
    * This error occurs when the connection to the serial port is unexpectedly

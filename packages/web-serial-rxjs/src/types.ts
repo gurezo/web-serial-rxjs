@@ -11,6 +11,24 @@ import type { SerialOptions } from './web-serial-types';
 export type SerialPayload = string | Uint8Array;
 
 /**
+ * Optional controls for {@link SerialSession.send$}.
+ *
+ * Both fields are opt-in. Omitting this object keeps the historical
+ * `send$(data)` contract: no default timeout, and unsubscribe still does
+ * not abort an in-flight write.
+ *
+ * `timeoutMs` is measured from subscribe time and applies while the send
+ * is queued and while `writer.write()` is in flight. `signal` abort follows
+ * the same window.
+ *
+ * @see {@link https://github.com/gurezo/web-serial-rxjs/issues/699 | Issue #699}
+ */
+export type SerialSendOptions = {
+  readonly signal?: AbortSignal;
+  readonly timeoutMs?: number;
+};
+
+/**
  * Connection parameters passed to `port.open` when opening a serial port.
  *
  * Derived from the W3C {@link SerialOptions} type. Excludes

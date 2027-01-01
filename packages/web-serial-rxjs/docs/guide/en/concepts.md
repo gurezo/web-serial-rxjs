@@ -236,7 +236,10 @@ interface SerialSession {
   readonly terminalText$: Observable<string>;
   readonly lines$: Observable<string>;
 
-  send$(data: string | Uint8Array): Observable<void>;
+  send$(
+    data: string | Uint8Array,
+    options?: { signal?: AbortSignal; timeoutMs?: number },
+  ): Observable<void>;
 }
 ```
 
@@ -341,7 +344,9 @@ The same UTF-8 stream split into **complete lines** using `\n`, `\r\n`, and a lo
 
 ### `send$(data: string | Uint8Array): Observable<void>`
 
-Enqueues a payload for ordered transmission. The bytes are fixed when the Observable is subscribed, not when `send$()` is called. Strings are UTF-8 encoded through a shared `TextEncoder` at that moment. `Uint8Array` values are copied then and written unchanged. Matching receive is `receiveBytes$`. Mutating the caller's buffer after subscribe does not change a queued write. Each subscription snapshots independently. Concurrent `send$` calls are serialised in call order by an internal FIFO queue. Write failures are normalised to `SerialError` with `SerialErrorCode.WRITE_FAILED` and delivered to the subscriber only. Calling `send$` while not `'connected'` fails fast with `SerialErrorCode.PORT_NOT_OPEN`. That failure is not emitted on `errors$` either. **Runs when subscribed.** Unsubscribing while a send is still queued (including via `takeUntil` or `timeout`) skips that write. Unsubscribing after `writer.write()` has started stops only `next` / `error` / `complete`; the in-flight write is not aborted. `disconnect$`, `dispose()`, and a `connect$` that is about to become `'connected'` drop sends that have not started. Those subscribers error with `PORT_NOT_OPEN`, and that failure is not emitted on `errors$`. The in-flight write is not aborted; the next `send$` waits for it, so the writes do not overlap. See [Supported data](#supported-data-text--binary--charset). The future write-timeout and abort contract is in [`send$()` write timeout and abort — design decision](./send-timeout-abort-design.md) ([#657](https://github.com/gurezo/web-serial-rxjs/issues/657)). Current `send$` behavior in this release is unchanged.
+Enqueues a payload for ordered transmission. The bytes are fixed when the Observable is subscribed, not when `send$()` is called. Strings are UTF-8 encoded through a shared `TextEncoder` at that moment. `Uint8Array` values are copied then and written unchanged. Matching receive is `receiveBytes$`. Mutating the caller's buffer after subscribe does not change a queued write. Each subscription snapshots independently. Concurrent `send$` calls are serialised in call order by an internal FIFO queue. Write failures are normalised to `SerialError` with `SerialErrorCode.WRITE_FAILED` and delivered to the subscriber only. Calling `send$` while not `'connected'` fails fast with `SerialErrorCode.PORT_NOT_OPEN`. That failure is not emitted on `errors$` either. **Runs when subscribed.** Unsubscribing while a send is still queued (including via `takeUntil` or `timeout`) skips that write. Unsubscribing after `writer.write()` has started stops only `next` / `error` / `complete`; the in-flight write is not aborted. `disconnect$`, `dispose()`, and a `connect$` that is about to become `'connected'` drop sends that have not started. Those subscribers error with `PORT_NOT_OPEN`, and that failure is not emitted on `errors$`. The in-flight write is not aborted; the next `send$` waits for it, so the writes do not overlap. See [Supported data](#supported-data-text--binary--charset).
+
+The optional second argument `{ signal?, timeoutMs? }` is measured from subscribe time. A queued timeout or abort does not start the write; only that subscriber fails with `WRITE_TIMEOUT` / `WRITE_ABORTED`, and later items stay FIFO. An in-flight timeout or abort calls `writer.abort()`, and later sends wait until abort settles. Abort success leaves the session `'connected'`. Abort failure is fatal. There is no default timeout. See [`send$()` write timeout and abort — design decision](./send-timeout-abort-design.md) ([#657](https://github.com/gurezo/web-serial-rxjs/issues/657), implementation [#699](https://github.com/gurezo/web-serial-rxjs/issues/699)).
 
 ## SerialError / SerialErrorCode
 
@@ -390,6 +395,8 @@ Runtime emission coverage for the implemented codes is audited in [Migrating to 
 | `PORT_NOT_OPEN`          | `send$` or `disconnect$` called in an invalid session state.        |
 | `READ_FAILED`            | Internal read pump errored.                                         |
 | `WRITE_FAILED`           | `port.writable.getWriter().write()` rejected.                       |
+| `WRITE_TIMEOUT`          | `send$` `timeoutMs` elapsed, or `timeoutMs` was invalid at subscribe. |
+| `WRITE_ABORTED`          | `send$` `signal` aborted, or `signal` was already aborted at subscribe. |
 | `CONNECTION_LOST`        | `port.close()` failed, the port dropped mid-session, or `port.readable` is missing after open and before connected. |
 | `INVALID_FILTER_OPTIONS` | `filters` contained an invalid entry (at session creation).         | `ValidationErrorContext` |
 | `INVALID_TERMINAL_BUFFER_OPTIONS` | `terminalBuffer.maxLines` or `terminalBuffer.maxChars` was out of range at session creation. | `ValidationErrorContext` |

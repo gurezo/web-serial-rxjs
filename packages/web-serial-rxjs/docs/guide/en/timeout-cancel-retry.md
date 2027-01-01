@@ -108,7 +108,7 @@ Unsubscribing from a queued `send$` with `takeUntil`, `timeout`, or `unsubscribe
 
 `disconnect$`, `dispose()`, and a `connect$` that is about to become `'connected'` also drop a `send$` that has not started `writer.write()`. That subscriber errors with `PORT_NOT_OPEN`, and `errors$` does not emit it. The in-flight write is not aborted, and the next `send$` waits for it.
 
-A future `send$(data, { signal, timeoutMs })` is a separate contract that can abort the write. It is not in the current release. See [`send$()` write timeout and abort — design decision](./send-timeout-abort-design.md).
+`send$(data, { signal, timeoutMs })` is a separate contract that can abort the write. `timeoutMs` and `signal` apply both while queued and while the write is in flight. An in-flight timeout or abort calls `writer.abort()` and, when abort succeeds, leaves the session `'connected'`. See [`send$()` write timeout and abort — design decision](./send-timeout-abort-design.md).
 
 ## Cancel on Component / Hook teardown
 
@@ -286,4 +286,4 @@ Drive failures with the Fake from [Hardware-free testing](./testing.md) (`failNe
 - [Advanced Usage](./advanced-usage.md) — recovery / reconnect (prefer **limited** retry from this page)
 - [Hardware-free testing](./testing.md) — Fake `SerialSession`
 - [Troubleshooting](./troubleshooting.md) — port picker cancel, common failures, and [Error Recovery Matrix](./troubleshooting.md#error-recovery-matrix)
-- [`send$()` write timeout and abort — design decision](./send-timeout-abort-design.md) — future `signal` / `timeoutMs` contract; implementation is a separate PR
+- [`send$()` write timeout and abort — design decision](./send-timeout-abort-design.md) — `signal` / `timeoutMs` contract

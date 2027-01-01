@@ -13,6 +13,8 @@ const IMPLEMENTED_CODES = [
   SerialErrorCode.PORT_NOT_OPEN,
   SerialErrorCode.READ_FAILED,
   SerialErrorCode.WRITE_FAILED,
+  SerialErrorCode.WRITE_TIMEOUT,
+  SerialErrorCode.WRITE_ABORTED,
   SerialErrorCode.CONNECTION_LOST,
   SerialErrorCode.INVALID_FILTER_OPTIONS,
   SerialErrorCode.OPERATION_CANCELLED,
@@ -30,13 +32,13 @@ const REMOVED_RESERVED_CODES = [
 ] as const;
 
 describe('SerialErrorCode emission audit (#438)', () => {
-  it('defines exactly 15 codes', () => {
-    expect(Object.values(SerialErrorCode)).toHaveLength(15);
+  it('defines exactly 17 codes', () => {
+    expect(Object.values(SerialErrorCode)).toHaveLength(17);
   });
 
   it('classifies every code as implemented', () => {
     const classified = new Set<string>(IMPLEMENTED_CODES);
-    expect(classified.size).toBe(15);
+    expect(classified.size).toBe(17);
     for (const code of Object.values(SerialErrorCode)) {
       expect(classified.has(code)).toBe(true);
     }

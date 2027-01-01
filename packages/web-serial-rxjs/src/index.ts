@@ -22,6 +22,7 @@
  * - {@link SerialSession} - the runtime interface
  * - {@link SerialSessionOptions} - factory options (connection + features)
  * - {@link SerialPayload} - payload accepted by {@link SerialSession.send$}
+ * - {@link SerialSendOptions} - optional `signal` / `timeoutMs` for {@link SerialSession.send$}
  * - {@link SerialConnectionOptions} - `port.open` connection parameters (excluding filters)
  * - {@link SerialOptions} - packaged Web Serial connection dictionary
  * - {@link SerialPortFilter} - packaged port-selection filter
@@ -116,6 +117,7 @@ export type {
   SerialSessionFeatureOptions,
   ResolvedSerialSessionOptions,
   SerialPayload,
+  SerialSendOptions,
   SerialConnectionOptions,
   LineBufferOptions,
 } from './session';
