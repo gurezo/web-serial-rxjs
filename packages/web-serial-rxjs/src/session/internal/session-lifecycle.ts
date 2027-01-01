@@ -330,6 +330,7 @@ export function createSessionLifecycle(
     try {
       receivePipeline.clearLineBuffer();
       attempt.pump = createReadPump(selectedPort, {
+        onBytes: receivePipeline.handleBytes,
         onChunk: receivePipeline.handleChunk,
         onError: (pumpError) => {
           // A synchronous failure inside start() happens before connected
