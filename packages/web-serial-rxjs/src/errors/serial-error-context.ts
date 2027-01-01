@@ -41,6 +41,8 @@ export interface SerialErrorContextMap {
   [SerialErrorCode.PORT_NOT_OPEN]: undefined;
   [SerialErrorCode.READ_FAILED]: SerialErrorCauseContext;
   [SerialErrorCode.WRITE_FAILED]: SerialErrorCauseContext;
+  [SerialErrorCode.WRITE_TIMEOUT]: undefined;
+  [SerialErrorCode.WRITE_ABORTED]: undefined;
   [SerialErrorCode.CONNECTION_LOST]: SerialErrorCauseContext;
   [SerialErrorCode.INVALID_FILTER_OPTIONS]: ValidationErrorContext;
   [SerialErrorCode.OPERATION_CANCELLED]: SerialErrorCauseContext;

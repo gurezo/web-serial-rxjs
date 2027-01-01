@@ -9,6 +9,8 @@ describe('SerialErrorCode', () => {
     expect(SerialErrorCode.PORT_NOT_OPEN).toBe('PORT_NOT_OPEN');
     expect(SerialErrorCode.READ_FAILED).toBe('READ_FAILED');
     expect(SerialErrorCode.WRITE_FAILED).toBe('WRITE_FAILED');
+    expect(SerialErrorCode.WRITE_TIMEOUT).toBe('WRITE_TIMEOUT');
+    expect(SerialErrorCode.WRITE_ABORTED).toBe('WRITE_ABORTED');
     expect(SerialErrorCode.CONNECTION_LOST).toBe('CONNECTION_LOST');
     expect(SerialErrorCode.INVALID_FILTER_OPTIONS).toBe(
       'INVALID_FILTER_OPTIONS',
@@ -30,7 +32,7 @@ describe('SerialErrorCode', () => {
 
   it('should be a const object with string values', () => {
     const codes = Object.values(SerialErrorCode);
-    expect(codes.length).toBe(15);
+    expect(codes.length).toBe(17);
     codes.forEach((code) => {
       expect(typeof code).toBe('string');
       expect(code.length).toBeGreaterThan(0);

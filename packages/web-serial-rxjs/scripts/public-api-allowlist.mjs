@@ -35,6 +35,7 @@ export const CANONICAL_TYPE_EXPORTS = [
   'SerialErrorContextMap',
   'SerialOptions',
   'SerialPayload',
+  'SerialSendOptions',
   'SerialPortFilter',
   'SerialPortInfo',
   'SerialSession',
