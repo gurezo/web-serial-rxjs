@@ -1,6 +1,6 @@
 import type { Observable } from 'rxjs';
 import type { SerialError } from '../errors/serial-error';
-import type { SerialPayload } from '../types';
+import type { SerialPayload, SerialSendOptions } from '../types';
 import type { SerialSessionState } from './serial-session-state';
 
 /**
@@ -329,6 +329,14 @@ export interface SerialSession {
    * not aborted. `takeUntil` and `timeout` follow the same rule because
    * they unsubscribe.
    *
+   * Optional {@link SerialSendOptions} are measured from subscribe time.
+   * `timeoutMs` and `signal` apply while the send is queued and while the
+   * write is in flight. A queued timeout or abort skips the write and
+   * errors only that subscriber. An in-flight timeout or abort calls
+   * `writer.abort()`. Later sends wait until that abort settles. Abort
+   * success leaves the session `'connected'`. Abort failure is fatal.
+   * There is no default timeout.
+   *
    * `disconnect$`, `dispose`, `dispose$`, and a `connect$` that is about to become
    * `'connected'` drop sends that have not started. Those subscribers error
    * with {@link SerialErrorCode.PORT_NOT_OPEN}, and that failure is not
@@ -338,12 +346,15 @@ export interface SerialSession {
    *
    * @param data - Text (UTF-8 encoded at subscribe) or raw bytes copied at
    *   subscribe.
+   * @param options - Optional abort signal and write timeout. Omit to keep
+   *   the historical `send$(data)` contract.
    * @returns An Observable that completes when the payload is written.
    *
    * @see {@link https://github.com/gurezo/web-serial-rxjs/issues/203 | Issue #203}
    * @see {@link https://github.com/gurezo/web-serial-rxjs/issues/627 | Issue #627}
    * @see {@link https://github.com/gurezo/web-serial-rxjs/issues/628 | Issue #628}
    * @see {@link https://github.com/gurezo/web-serial-rxjs/issues/654 | Issue #654}
+   * @see {@link https://github.com/gurezo/web-serial-rxjs/issues/699 | Issue #699}
    */
-  send$(data: SerialPayload): Observable<void>;
+  send$(data: SerialPayload, options?: SerialSendOptions): Observable<void>;
 }
