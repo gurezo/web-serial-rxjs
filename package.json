@@ -1,6 +1,6 @@
 {
   "name": "@gurezo/web-serial-rxjs/workspace",
-  "version": "5.0.3",
+  "version": "5.1.0",
   "description": "",
   "main": "index.js",
   "scripts": {
